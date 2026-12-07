@@ -79,12 +79,11 @@ ed25519-dalek = { version = "2.1", features = ["rand_core"] }  # Ed25519 digital
 # TCP/TLS — see runtime/src/http_client/.)
 url = "2.5"
 
-# TLS — used by net.tls.client and (eventually) the may-aware HTTP rewrite.
-# Pinned to the same major as ureq's transitive rustls so the build doesn't
-# end up with two copies. Default features pull aws_lc_rs *in addition to*
-# ring (which ureq enables), so we disable defaults and pick only the
-# crypto provider that's already being built.
-rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+# TLS — used by net.tls.client and the hand-rolled HTTP client.
+# rustls 0.23.48 deprecated ring because it lacks post-quantum algorithms.
+# Keep default features disabled while explicitly selecting aws-lc-rs and
+# post-quantum key exchange (the latter is a no-op starting with 0.23.48).
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12", "logging"] }
 webpki-roots = "1.0"
 
 # Regular expressions

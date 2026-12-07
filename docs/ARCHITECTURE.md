@@ -84,7 +84,7 @@ patch-seq/
 │   │       ├── dns.rs          # DNS worker pool (may-aware)
 │   │       ├── tcp.rs          # TCP (may-aware: listen/accept/connect/read/write)
 │   │       ├── udp.rs          # UDP (bind/send-to/recv-from)
-│   │       ├── tls.rs          # TLS client (rustls + ring)
+│   │       ├── tls.rs          # TLS client (rustls + aws-lc-rs)
 │   │       ├── http_client.rs  # HTTP/1.1 client (hand-rolled over may + rustls)
 │   │       └── ...             # + diagnostics, watchdog, signal, etc.
 │   ├── lsp/            # Rust - seq-lsp language server
