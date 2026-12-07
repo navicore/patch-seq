@@ -23,6 +23,10 @@
 >   (`/tmp/libseq_runtime.a`) — concurrent builds clobbered each other;
 >   now a per-process subdirectory (`-lseq_runtime` needs the literal
 >   archive name, so uniqueness lives in the directory).
+> - Provider update (2026-12): rustls 0.23.48 deprecated `ring` because
+>   it lacks post-quantum algorithms. HTTP-capable archives now use
+>   `aws_lc_rs`; the capability boundary is unchanged and base archives
+>   still contain no TLS provider.
 
 ## Problem
 

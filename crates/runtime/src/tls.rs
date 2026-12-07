@@ -45,18 +45,18 @@ use std::sync::Mutex;
 use std::sync::{Arc, LazyLock};
 
 /// Process-wide TLS client config. Trust roots are the Mozilla CA
-/// bundle shipped by `webpki-roots`; the `ring` crypto provider is
-/// installed defensively here so we don't depend on rustls's
-/// crate-features auto-install — if any transitive dep ever enables
-/// `aws_lc_rs` alongside `ring`, the auto-install path would panic at
-/// first use ("multiple default providers"). Cached for the process
-/// lifetime — the `Arc<ClientConfig>` is cheap to clone into each
-/// handshake.
+/// bundle shipped by `webpki-roots`; the post-quantum-capable
+/// `aws_lc_rs` crypto provider is installed defensively here so we
+/// don't depend on rustls's crate-features auto-install — if any
+/// transitive dep ever enables `ring` alongside `aws_lc_rs`, the
+/// auto-install path would panic at first use ("multiple default
+/// providers"). Cached for the process lifetime — the
+/// `Arc<ClientConfig>` is cheap to clone into each handshake.
 static TLS_CONFIG: LazyLock<Arc<ClientConfig>> = LazyLock::new(|| {
-    // Ignore the "already installed" Err — if another module beat us
-    // to it (or the crate-features path raced us), the provider is
-    // still ring, which is the only one this build pulls.
-    let _ = rustls::crypto::ring::default_provider().install_default();
+    // Ignore "already installed": another module may have installed
+    // the process provider first. Only aws_lc_rs is enabled as a
+    // built-in provider here.
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
 
     let mut roots = RootCertStore::empty();
     roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());

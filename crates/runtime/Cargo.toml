@@ -82,8 +82,9 @@ rand_core = { workspace = true, optional = true }
 url = { workspace = true, optional = true }
 
 # TLS — optional, part of the "http" capability (net.tls.client + the
-# hand-rolled HTTP client). Base builds contain no rustls/ring at all —
-# the structural fix for aarch64 no-dead-code (RUNTIME_CAPABILITY_LINKING).
+# hand-rolled HTTP client). Base builds contain no rustls or TLS crypto
+# provider at all — the structural fix for aarch64 no-dead-code
+# (RUNTIME_CAPABILITY_LINKING).
 rustls = { workspace = true, optional = true }
 webpki-roots = { workspace = true, optional = true }
 
@@ -102,5 +103,6 @@ signal-hook = { workspace = true, optional = true }
 tempfile.workspace = true
 serial_test.workspace = true
 # Test-only self-signed cert generation for the happy-path TLS
-# integration test. Never ships in release builds.
-rcgen = { version = "0.14", default-features = false, features = ["pem", "ring"] }
+# integration test. Never ships in release builds. Match rustls's
+# post-quantum-capable aws-lc-rs backend rather than deprecated ring.
+rcgen = { version = "0.14", default-features = false, features = ["pem", "aws_lc_rs"] }
