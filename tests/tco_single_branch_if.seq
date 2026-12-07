@@ -5,9 +5,9 @@
 # as a whole doesn't fully "terminate" because the else path falls through.
 
 : single-branch-countdown ( Int -- Int )
-    dup 0 i.> if
+    dup 0 i.> [
         1 i.subtract single-branch-countdown
-    then
+    ] [ ] if
 ;
 
 : main ( -- )

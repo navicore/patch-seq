@@ -5,11 +5,11 @@
 # the multiplication happens AFTER the recursive call returns.
 
 : factorial ( Int -- Int )
-    dup 1 i.<= if
+    dup 1 i.<= [
         drop 1
-    else
+    ] [
         dup 1 i.subtract factorial i.multiply
-    then
+    ] if
 ;
 
 : main ( -- )

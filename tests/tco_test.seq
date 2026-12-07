@@ -4,11 +4,11 @@
 # Without TCO, this would cause a stack overflow.
 
 : count-down ( Int -- )
-    dup 0 i.> if
+    dup 0 i.> [
         1 i.subtract count-down
-    else
+    ] [
         drop
-    then
+    ] if
 ;
 
 : main ( -- )

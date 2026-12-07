@@ -511,9 +511,11 @@ duplication between local development and CI.
 ```bash
 just build       # build runtime, compiler, LSP
 just test        # run all unit tests
-just lint        # clippy with warnings as errors
-just ci          # everything CI runs: fmt-check, lint, test, build,
-                 # examples, integration tests, seq lint
+just lint        # clippy with warnings as errors (full and base features)
+just ci          # every correctness gate: fmt-check, lint, tests, build,
+                 # examples, integration and standalone TCO tests, Seq lint,
+                 # and binary-contents validation (only performance checks
+                 # are intentionally excluded)
 ```
 
 Run `just ci` before pushing — it's the same pipeline that runs in

@@ -138,6 +138,7 @@ impl<T> SocketRegistry<T> {
     /// cheap.
     ///
     /// Only legitimate caller: `upgrade_tcp_in_place`'s Err branch.
+    #[cfg(any(feature = "http", test))]
     fn release_reserved(&mut self, id: usize) {
         let is_reserved = self
             .sockets
@@ -174,11 +175,13 @@ static STREAMS: Mutex<SocketRegistry<StreamKind>> = Mutex::new(SocketRegistry::n
 /// way to do this safely across a strand-yielding operation (e.g. a
 /// TLS handshake) is `upgrade_tcp_in_place`, which handles the
 /// reinstall/free for you.
+#[cfg(feature = "http")]
 fn take_tcp(id: usize) -> Option<may::net::TcpStream> {
     let mut streams = STREAMS.lock().unwrap();
     let slot = streams.get_mut(id)?;
     match slot.take() {
         Some(StreamKind::Tcp(t)) => Some(t),
+        #[cfg(feature = "http")]
         Some(other) => {
             *slot = Some(other);
             None
@@ -277,7 +280,7 @@ static TCP_CONNECT_TIMEOUT: std::sync::LazyLock<std::time::Duration> =
 #[cfg(test)]
 static TCP_CONNECT_TIMEOUT_OVERRIDE: Mutex<Option<std::time::Duration>> = Mutex::new(None);
 
-#[cfg(test)]
+#[cfg(all(test, feature = "http"))]
 pub(crate) fn set_test_tcp_connect_timeout(dur: Option<std::time::Duration>) {
     *TCP_CONNECT_TIMEOUT_OVERRIDE.lock().unwrap() = dur;
 }

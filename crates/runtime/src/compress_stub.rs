@@ -8,31 +8,49 @@ use seq_core::stack::Stack;
 const FEATURE_MSG: &str =
     "compression feature not enabled. Rebuild with: cargo build --features compression";
 
+/// # Safety
+///
+/// The stack pointer is never dereferenced; this stub always panics.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn patch_seq_compress_gzip(_stack: Stack) -> Stack {
     panic!("compress.gzip requires {}", FEATURE_MSG);
 }
 
+/// # Safety
+///
+/// The stack pointer is never dereferenced; this stub always panics.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn patch_seq_compress_gzip_level(_stack: Stack) -> Stack {
     panic!("compress.gzip-level requires {}", FEATURE_MSG);
 }
 
+/// # Safety
+///
+/// The stack pointer is never dereferenced; this stub always panics.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn patch_seq_compress_gunzip(_stack: Stack) -> Stack {
     panic!("compress.gunzip requires {}", FEATURE_MSG);
 }
 
+/// # Safety
+///
+/// The stack pointer is never dereferenced; this stub always panics.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn patch_seq_compress_zstd(_stack: Stack) -> Stack {
     panic!("compress.zstd requires {}", FEATURE_MSG);
 }
 
+/// # Safety
+///
+/// The stack pointer is never dereferenced; this stub always panics.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn patch_seq_compress_zstd_level(_stack: Stack) -> Stack {
     panic!("compress.zstd-level requires {}", FEATURE_MSG);
 }
 
+/// # Safety
+///
+/// The stack pointer is never dereferenced; this stub always panics.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn patch_seq_compress_unzstd(_stack: Stack) -> Stack {
     panic!("compress.unzstd requires {}", FEATURE_MSG);

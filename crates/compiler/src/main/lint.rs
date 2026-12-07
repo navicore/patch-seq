@@ -38,6 +38,7 @@ pub(crate) fn run_lint(
 
     let mut all_diagnostics = Vec::new();
     let mut files_checked = 0;
+    let mut files_failed = 0;
 
     for path in paths {
         if path.is_dir() {
@@ -45,15 +46,20 @@ pub(crate) fn run_lint(
             // .toml manifest — those need --ffi-manifest to type-check.
             for entry in walkdir(path) {
                 if entry.extension().is_some_and(|e| e == "seq") && !has_sibling_manifest(&entry) {
-                    lint_file(&entry, &linter, &mut all_diagnostics);
+                    if !lint_file(&entry, &linter, &mut all_diagnostics) {
+                        files_failed += 1;
+                    }
                     files_checked += 1;
                 }
             }
         } else if path.exists() {
-            lint_file(path, &linter, &mut all_diagnostics);
+            if !lint_file(path, &linter, &mut all_diagnostics) {
+                files_failed += 1;
+            }
             files_checked += 1;
         } else {
-            eprintln!("Warning: {} does not exist", path.display());
+            eprintln!("Error: {} does not exist", path.display());
+            files_failed += 1;
         }
     }
 
@@ -64,7 +70,9 @@ pub(crate) fn run_lint(
 
     // Print results
     if all_diagnostics.is_empty() {
-        println!("No lint issues found in {} file(s)", files_checked);
+        if files_failed == 0 {
+            println!("No lint issues found in {} file(s)", files_checked);
+        }
     } else {
         print!("{}", lint::format_diagnostics(&all_diagnostics));
 
@@ -99,21 +107,37 @@ pub(crate) fn run_lint(
         if hint_count > 0 {
             println!("{} hint(s) ({} file(s) checked)", hint_count, files_checked);
         }
-        if issue_count == 0 && hint_count > 0 {
+        if issue_count == 0 && hint_count > 0 && files_failed == 0 {
             println!(
                 "\nNo errors or warnings ({} file(s) checked)",
                 files_checked
             );
         }
+    }
 
-        // Exit with error if there are any errors, or any warnings when --deny-warnings is set
-        if error_count > 0 || (deny_warnings && warning_count > 0) {
-            process::exit(1);
-        }
+    if files_failed > 0 {
+        eprintln!("\n{} file(s) could not be linted", files_failed);
+    }
+
+    // Processing failures are errors even when they produced no diagnostic.
+    if files_failed > 0
+        || all_diagnostics
+            .iter()
+            .any(|d| d.severity == lint::Severity::Error)
+        || (deny_warnings
+            && all_diagnostics
+                .iter()
+                .any(|d| d.severity == lint::Severity::Warning))
+    {
+        process::exit(1);
     }
 }
 
-fn lint_file(path: &PathBuf, linter: &seqc::Linter, diagnostics: &mut Vec<seqc::LintDiagnostic>) {
+fn lint_file(
+    path: &PathBuf,
+    linter: &seqc::Linter,
+    diagnostics: &mut Vec<seqc::LintDiagnostic>,
+) -> bool {
     use seqc::{
         ChanYieldAnalyzer, ErrorFlagAnalyzer, Parser, ProgramResourceAnalyzer, TypeChecker,
         call_graph, lint, resolver::Resolver,
@@ -124,7 +148,7 @@ fn lint_file(path: &PathBuf, linter: &seqc::Linter, diagnostics: &mut Vec<seqc::
         Ok(s) => s,
         Err(e) => {
             eprintln!("Error reading {}: {}", path.display(), e);
-            return;
+            return false;
         }
     };
 
@@ -133,14 +157,14 @@ fn lint_file(path: &PathBuf, linter: &seqc::Linter, diagnostics: &mut Vec<seqc::
         Ok(p) => p,
         Err(e) => {
             eprintln!("Parse error in {}: {}", path.display(), e);
-            return;
+            return false;
         }
     };
 
     // Generate ADT constructors
     if let Err(e) = program.generate_constructors() {
         eprintln!("Constructor error in {}: {}", path.display(), e);
-        return;
+        return false;
     }
 
     // Phase 1: Pattern-based linting
@@ -164,7 +188,7 @@ fn lint_file(path: &PathBuf, linter: &seqc::Linter, diagnostics: &mut Vec<seqc::
         Ok(r) => r,
         Err(e) => {
             eprintln!("Include resolution error in {}: {}", path.display(), e);
-            return;
+            return false;
         }
     };
 
@@ -172,13 +196,13 @@ fn lint_file(path: &PathBuf, linter: &seqc::Linter, diagnostics: &mut Vec<seqc::
     if !resolved.ffi_includes.is_empty() {
         // FFI files can't be fully type-checked without loading their manifests
         // Pattern linting and resource analysis are still performed above
-        return;
+        return true;
     }
 
     // Generate ADT constructors for the merged program (includes may have unions)
     if let Err(e) = resolved.program.generate_constructors() {
         eprintln!("Constructor error in {}: {}", path.display(), e);
-        return;
+        return false;
     }
 
     // Mirror the main compile pipeline: lower literal-quotation `if`
@@ -226,6 +250,8 @@ fn lint_file(path: &PathBuf, linter: &seqc::Linter, diagnostics: &mut Vec<seqc::
             replacement: String::new(),
         });
     }
+
+    true
 }
 
 /// Simple recursive directory walker with error logging

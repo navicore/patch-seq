@@ -4,33 +4,33 @@
 # Without TCO, this would cause a stack overflow.
 
 : is-even ( Int -- Int )
-    dup 0 i.= if
+    dup 0 i.= [
         drop 1
-    else
+    ] [
         1 i.subtract is-odd
-    then
+    ] if
 ;
 
 : is-odd ( Int -- Int )
-    dup 0 i.= if
+    dup 0 i.= [
         drop 0
-    else
+    ] [
         1 i.subtract is-even
-    then
+    ] if
 ;
 
 : main ( -- )
     "Testing TCO with mutual recursion (100000 calls)..." io.write-line
     100000 is-even
-    1 i.= if
+    1 i.= [
         "Success! 100000 is even." io.write-line
-    else
+    ] [
         "ERROR: 100000 should be even!" io.write-line
-    then
+    ] if
     99999 is-odd
-    1 i.= if
+    1 i.= [
         "Success! 99999 is odd." io.write-line
-    else
+    ] [
         "ERROR: 99999 should be odd!" io.write-line
-    then
+    ] if
 ;
