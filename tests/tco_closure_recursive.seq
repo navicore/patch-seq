@@ -10,10 +10,10 @@
 : recurse-with-closure ( Int -- Int )
     # Each call creates a new closure that captures n
     # and recurses via a fresh closure
-    dup 0 i.> if
+    dup 0 i.> [
         1 i.subtract
         dup [ drop recurse-with-closure ] call
-    then
+    ] [ ] if
 ;
 
 : main ( -- )

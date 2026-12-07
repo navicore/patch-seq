@@ -99,10 +99,12 @@ test:
     cargo test --locked --workspace --all-targets --exclude seq-repl
     cargo test --locked -p seq-repl --all-targets -- --test-threads=1
 
-# Run clippy on all workspace members
+# Run clippy on all workspace members and the base-runtime feature set
 lint:
     @echo "Running clippy..."
     cargo clippy --locked --workspace --all-targets -- -D warnings
+    @echo "Running clippy on the base runtime..."
+    CARGO_TARGET_DIR=target/runtime-base cargo clippy --locked -p seq-runtime --no-default-features --features diagnostics,report-json --all-targets -- -D warnings
 
 # Format all code
 fmt:
@@ -114,9 +116,10 @@ fmt-check:
     @echo "Checking code formatting..."
     cargo fmt --all -- --check
 
-# Run all CI checks (same as Forgejo Actions!)
+# Run every correctness check (same as Forgejo Actions!)
+# Only long-running performance checks are intentionally excluded.
 # This is what developers should run before pushing
-ci: fmt-check lint test build build-examples test-integration lint-seq check-binary-contents
+ci: fmt-check lint test build build-examples test-integration test-tco lint-seq check-binary-contents
     @echo ""
     @echo "✅ All CI checks passed!"
     @echo "   - Code formatting ✓"
@@ -126,6 +129,7 @@ ci: fmt-check lint test build build-examples test-integration lint-seq check-bin
     @echo "   - LSP server built ✓"
     @echo "   - Examples built ✓"
     @echo "   - Integration tests ✓"
+    @echo "   - Standalone TCO tests ✓"
     @echo "   - Seq lint ✓"
     @echo "   - Binary contents ✓"
     @echo ""
@@ -320,12 +324,19 @@ verify-workspace:
     cargo tree --workspace
     @echo "✅ Workspace verified"
 
-# Run the critical tests that validate Seq's design
-test-critical:
-    @echo "Running critical design validation tests..."
-    cargo test test_critical_shuffle_pattern
-    cargo test test_multifield_variant_survives_shuffle
-    @echo "✅ Core design validated!"
+# Compile and run standalone recursion/TCO regression programs
+test-tco: build
+    #!/usr/bin/env bash
+    set -euo pipefail
+    mkdir -p target/tests
+    for source in tests/tco_*.seq tests/non_tail_recursive.seq; do
+        name=$(basename "$source" .seq)
+        binary="target/tests/$name"
+        echo "Running $source..."
+        target/release/seqc build "$source" -o "$binary"
+        "$binary"
+    done
+    echo "✅ Standalone TCO tests passed!"
 
 # Run integration tests (compile and run .seq programs)
 test-integration: build build-examples

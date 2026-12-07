@@ -4,15 +4,15 @@
 # with nested if statements.
 
 : nested-countdown ( Int -- )
-    dup 0 i.> if
-        dup 2 i.> if
+    dup 0 i.> [
+        dup 2 i.> [
             1 i.subtract nested-countdown
-        else
+        ] [
             1 i.subtract nested-countdown
-        then
-    else
+        ] if
+    ] [
         drop
-    then
+    ] if
 ;
 
 : main ( -- )

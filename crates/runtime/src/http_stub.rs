@@ -7,21 +7,33 @@ use seq_core::stack::Stack;
 
 const FEATURE_MSG: &str = "http feature not enabled. Rebuild with: cargo build --features http";
 
+/// # Safety
+///
+/// The stack pointer is never dereferenced; this stub always panics.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn patch_seq_http_get(_stack: Stack) -> Stack {
     panic!("http.get requires {}", FEATURE_MSG);
 }
 
+/// # Safety
+///
+/// The stack pointer is never dereferenced; this stub always panics.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn patch_seq_http_post(_stack: Stack) -> Stack {
     panic!("http.post requires {}", FEATURE_MSG);
 }
 
+/// # Safety
+///
+/// The stack pointer is never dereferenced; this stub always panics.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn patch_seq_http_put(_stack: Stack) -> Stack {
     panic!("http.put requires {}", FEATURE_MSG);
 }
 
+/// # Safety
+///
+/// The stack pointer is never dereferenced; this stub always panics.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn patch_seq_http_delete(_stack: Stack) -> Stack {
     panic!("http.delete requires {}", FEATURE_MSG);

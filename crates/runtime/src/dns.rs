@@ -141,22 +141,22 @@ static RESOLVE_CALL_COUNT: AtomicUsize = AtomicUsize::new(0);
 static SCRIPTED_RESPONSES: LazyLock<Mutex<VecDeque<Vec<String>>>> =
     LazyLock::new(|| Mutex::new(VecDeque::new()));
 
-#[cfg(test)]
+#[cfg(all(test, feature = "http"))]
 pub(crate) fn reset_resolve_call_count() {
     RESOLVE_CALL_COUNT.store(0, Ordering::SeqCst);
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "http"))]
 pub(crate) fn resolve_call_count() -> usize {
     RESOLVE_CALL_COUNT.load(Ordering::SeqCst)
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "http"))]
 pub(crate) fn push_scripted_response(addrs: Vec<String>) {
     SCRIPTED_RESPONSES.lock().unwrap().push_back(addrs);
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "http"))]
 pub(crate) fn clear_scripted_responses() {
     SCRIPTED_RESPONSES.lock().unwrap().clear();
 }
