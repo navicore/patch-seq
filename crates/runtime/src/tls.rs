@@ -46,21 +46,19 @@ use std::sync::{Arc, LazyLock};
 
 /// Process-wide TLS client config. Trust roots are the Mozilla CA
 /// bundle shipped by `webpki-roots`; the post-quantum-capable
-/// `aws_lc_rs` crypto provider is installed defensively here so we
-/// don't depend on rustls's crate-features auto-install — if any
-/// transitive dep ever enables `ring` alongside `aws_lc_rs`, the
-/// auto-install path would panic at first use ("multiple default
-/// providers"). Cached for the process lifetime — the
+/// `aws_lc_rs` crypto provider is passed explicitly and installed as
+/// the process default for any other rustls users. An existing process
+/// default is left untouched. Cached for the process lifetime — the
 /// `Arc<ClientConfig>` is cheap to clone into each handshake.
 static TLS_CONFIG: LazyLock<Arc<ClientConfig>> = LazyLock::new(|| {
-    // Ignore "already installed": another module may have installed
-    // the process provider first. Only aws_lc_rs is enabled as a
-    // built-in provider here.
-    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+    let provider = rustls::crypto::aws_lc_rs::default_provider();
+    let _ = provider.clone().install_default();
 
     let mut roots = RootCertStore::empty();
     roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-    let config = ClientConfig::builder()
+    let config = ClientConfig::builder_with_provider(Arc::new(provider))
+        .with_safe_default_protocol_versions()
+        .expect("aws-lc-rs supports the default TLS protocol versions")
         .with_root_certificates(roots)
         .with_no_client_auth();
     Arc::new(config)
