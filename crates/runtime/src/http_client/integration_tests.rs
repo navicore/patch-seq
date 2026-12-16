@@ -465,14 +465,19 @@ fn build_tls_test_pair() -> (Arc<rustls::ServerConfig>, Arc<rustls::ClientConfig
     let key_der: rustls::pki_types::PrivateKeyDer<'static> =
         rustls::pki_types::PrivatePkcs8KeyDer::from(key_pair.serialize_der()).into();
 
-    let server_config = rustls::ServerConfig::builder()
+    let provider = rustls::crypto::aws_lc_rs::default_provider();
+    let server_config = rustls::ServerConfig::builder_with_provider(Arc::new(provider.clone()))
+        .with_safe_default_protocol_versions()
+        .expect("server protocol versions")
         .with_no_client_auth()
         .with_single_cert(vec![cert_der.clone()], key_der)
         .expect("server config");
 
     let mut roots = rustls::RootCertStore::empty();
     roots.add(cert_der).expect("add test cert as trust root");
-    let client_config = rustls::ClientConfig::builder()
+    let client_config = rustls::ClientConfig::builder_with_provider(Arc::new(provider))
+        .with_safe_default_protocol_versions()
+        .expect("client protocol versions")
         .with_root_certificates(roots)
         .with_no_client_auth();
 
