@@ -11,6 +11,9 @@ readme = "README.md"
 keywords = ["runtime", "language", "seq"]
 categories = ["compilers", "development-tools"]
 
+[lints]
+workspace = true
+
 [lib]
 crate-type = ["staticlib", "rlib"]  # staticlib for LLVM linking, rlib for testing
 

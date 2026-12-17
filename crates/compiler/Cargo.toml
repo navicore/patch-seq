@@ -12,6 +12,9 @@ keywords = ["compiler", "language", "seq"]
 categories = ["compilers", "development-tools"]
 include = ["src/**/*", "stdlib/**/*", "ffi/**/*", "build.rs", "Cargo.toml", "README.md"]
 
+[lints]
+workspace = true
+
 [[bin]]
 name = "seqc"
 path = "src/main.rs"

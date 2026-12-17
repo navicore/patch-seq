@@ -2,6 +2,11 @@
 //!
 //! Locates the seq-runtime static library so it can be embedded into the compiler.
 
+// The build script consumes libseq_runtime.a below rather than calling the
+// crate. Make the intentional build dependency visible to Cargo's analysis.
+#[cfg(feature = "seq-runtime")]
+use seq_runtime as _;
+
 use std::env;
 use std::fs;
 use std::path::PathBuf;
@@ -23,18 +28,16 @@ fn main() {
 
     let out_dir = PathBuf::from(env::var("OUT_DIR").unwrap());
 
-    // OUT_DIR is something like:
-    // target/release/build/seq-compiler-xxx/out
     // We need to find libseq_runtime.a in:
-    // target/release/libseq_runtime.a or target/release/deps/libseq_runtime-xxx.a
-
-    // Navigate up from OUT_DIR to find target directory
-    // OUT_DIR = target/<profile>/build/<pkg>-<hash>/out
+    // target/<profile>/libseq_runtime.a or target/<profile>/deps/libseq_runtime-xxx.a
+    // Cargo 1.100 changed OUT_DIR from target/<profile>/build/<pkg>-<hash>/out
+    // to target/<profile>/build/<pkg>/<hash>/out, so locate the profile
+    // directory by name instead of assuming a fixed number of ancestors.
+    let profile = env::var("PROFILE").expect("PROFILE not set by Cargo");
     let target_dir = out_dir
-        .parent() // build/<pkg>-<hash>/out -> build/<pkg>-<hash>
-        .and_then(|p| p.parent()) // -> build
-        .and_then(|p| p.parent()) // -> <profile> (release/debug)
-        .expect("Could not find target directory");
+        .ancestors()
+        .find(|path| path.file_name().and_then(|name| name.to_str()) == Some(profile.as_str()))
+        .expect("Could not find profile directory in OUT_DIR");
 
     // Try to find libseq_runtime.a
     let direct_lib = target_dir.join("libseq_runtime.a");

@@ -187,8 +187,8 @@ pub unsafe extern "C" fn patch_seq_unpack_variant(stack: Stack, field_count: i64
                 }
 
                 // Push each field in order (field0 first, then field1, etc.)
-                for i in 0..count {
-                    stack = push(stack, variant_data.fields[i].clone());
+                for field in variant_data.fields.iter().take(count) {
+                    stack = push(stack, field.clone());
                 }
 
                 stack
