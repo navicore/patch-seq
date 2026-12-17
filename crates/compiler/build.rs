@@ -2,6 +2,11 @@
 //!
 //! Locates the seq-runtime static library so it can be embedded into the compiler.
 
+// The build script consumes libseq_runtime.a below rather than calling the
+// crate. Make the intentional build dependency visible to Cargo's analysis.
+#[cfg(feature = "seq-runtime")]
+use seq_runtime as _;
+
 use std::env;
 use std::fs;
 use std::path::PathBuf;
@@ -23,38 +28,40 @@ fn main() {
 
     let out_dir = PathBuf::from(env::var("OUT_DIR").unwrap());
 
-    // OUT_DIR is something like:
-    // target/release/build/seq-compiler-xxx/out
     // We need to find libseq_runtime.a in:
-    // target/release/libseq_runtime.a or target/release/deps/libseq_runtime-xxx.a
-
-    // Navigate up from OUT_DIR to find target directory
-    // OUT_DIR = target/<profile>/build/<pkg>-<hash>/out
+    // target/<profile>/libseq_runtime.a or target/<profile>/deps/libseq_runtime-xxx.a
+    // Cargo 1.100 changed OUT_DIR from target/<profile>/build/<pkg>-<hash>/out
+    // to target/<profile>/build/<pkg>/<hash>/out, so locate the profile
+    // directory by name instead of assuming a fixed number of ancestors.
+    let profile = env::var("PROFILE").expect("PROFILE not set by Cargo");
     let target_dir = out_dir
-        .parent() // build/<pkg>-<hash>/out -> build/<pkg>-<hash>
-        .and_then(|p| p.parent()) // -> build
-        .and_then(|p| p.parent()) // -> <profile> (release/debug)
-        .expect("Could not find target directory");
+        .ancestors()
+        .find(|path| path.file_name().and_then(|name| name.to_str()) == Some(profile.as_str()))
+        .expect("Could not find profile directory in OUT_DIR");
 
     // Try to find libseq_runtime.a
     let direct_lib = target_dir.join("libseq_runtime.a");
 
+    let deps_dir = target_dir.join("deps");
+    let build_dir = target_dir.join("build/seq-runtime");
     let runtime_lib = if direct_lib.exists() {
         direct_lib
     } else {
-        // Search in deps directory for libseq_runtime-*.a
-        let deps_dir = target_dir.join("deps");
-        find_runtime_in_deps(&deps_dir).unwrap_or_else(|| {
-            panic!(
-                "Runtime library not found.\n\
-                 Looked in: {}\n\
-                 And deps: {}\n\
-                 OUT_DIR was: {}",
-                direct_lib.display(),
-                deps_dir.display(),
-                out_dir.display()
-            )
-        })
+        find_runtime_in_deps(&deps_dir)
+            .or_else(|| find_runtime_in_build_output(&build_dir))
+            .unwrap_or_else(|| {
+                panic!(
+                    "Runtime library not found.\n\
+                     Looked in: {}\n\
+                     And deps: {}\n\
+                     And build output: {}\n\
+                     OUT_DIR was: {}",
+                    direct_lib.display(),
+                    deps_dir.display(),
+                    build_dir.display(),
+                    out_dir.display()
+                )
+            })
     };
 
     // Set environment variable for include_bytes! in lib.rs
@@ -105,6 +112,21 @@ fn find_runtime_in_deps(deps_dir: &PathBuf) -> Option<PathBuf> {
             None
         }
     })
+}
+
+// Cargo 1.100 places static libraries produced by build dependencies in
+// build/<pkg>/<hash>/out rather than the profile's deps directory.
+fn find_runtime_in_build_output(build_dir: &PathBuf) -> Option<PathBuf> {
+    fs::read_dir(build_dir)
+        .ok()?
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.path().join("out"))
+        .filter_map(|out_dir| find_runtime_in_deps(&out_dir))
+        .max_by_key(|path| {
+            fs::metadata(path)
+                .and_then(|metadata| metadata.modified())
+                .ok()
+        })
 }
 
 /// Verify that the seq-runtime version matches the seq-compiler version
