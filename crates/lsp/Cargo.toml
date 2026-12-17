@@ -11,6 +11,9 @@ readme = "README.md"
 keywords = ["lsp", "language-server", "seq"]
 categories = ["development-tools", "text-editors"]
 
+[lints]
+workspace = true
+
 [[bin]]
 name = "seq-lsp"
 path = "src/main.rs"

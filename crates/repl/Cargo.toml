@@ -11,6 +11,9 @@ readme = "README.md"
 keywords = ["repl", "language", "seq", "tui"]
 categories = ["development-tools"]
 
+[lints]
+workspace = true
+
 [[bin]]
 name = "seqr"
 path = "src/main.rs"

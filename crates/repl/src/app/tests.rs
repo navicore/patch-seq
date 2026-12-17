@@ -741,10 +741,8 @@ fn test_render_completion_popup_does_not_panic_on_tiny_terminal() -> Result<(), 
     );
 
     let backend = TestBackend::new(78, 7);
-    let mut terminal = Terminal::new(backend).map_err(|e| e.to_string())?;
-    terminal
-        .draw(|f| app.render(f))
-        .map_err(|e| e.to_string())?;
+    let mut terminal = Terminal::new(backend).unwrap();
+    terminal.draw(|f| app.render(f)).unwrap();
     Ok(())
 }
 
