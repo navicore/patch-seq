@@ -35,6 +35,7 @@ pub mod ffi;
 pub mod lint;
 pub mod normalize;
 pub mod parser;
+pub mod progress;
 pub mod resolver;
 pub mod resource_lint;
 pub mod script;
@@ -63,6 +64,9 @@ use std::io::Write;
 use std::path::Path;
 use std::process::Command;
 use std::sync::OnceLock;
+use std::time::Instant;
+
+use progress::BuildEvent;
 
 /// Embedded runtime library (built by build.rs)
 /// On docs.rs, this is an empty slice since the runtime isn't available.
@@ -205,13 +209,35 @@ pub fn compile_file(source_path: &Path, output_path: &Path, keep_ir: bool) -> Re
 /// Compile a .seq source file to an executable with custom configuration
 ///
 /// This allows external projects to extend the compiler with additional
-/// builtins and link against additional libraries.
+/// builtins and link against additional libraries. Silent: for build
+/// progress, call [`compile_file_with_progress`] with a reporter.
 pub fn compile_file_with_config(
     source_path: &Path,
     output_path: &Path,
     keep_ir: bool,
     config: &CompilerConfig,
 ) -> Result<(), String> {
+    compile_file_with_progress(source_path, output_path, keep_ir, config, |_| {})
+}
+
+/// [`compile_file_with_config`] with build progress reported as it happens.
+///
+/// `report` receives a [`progress::BuildEvent`] at the start and end of
+/// each phase (frontend, IR generation, clang), so a caller can show what
+/// a long build is doing. The library itself never prints; pass
+/// [`progress::report_to_stderr`] to get the `seqc build` output. Events
+/// stop at the first error.
+pub fn compile_file_with_progress(
+    source_path: &Path,
+    output_path: &Path,
+    keep_ir: bool,
+    config: &CompilerConfig,
+    mut report: impl FnMut(BuildEvent),
+) -> Result<(), String> {
+    let build_started = Instant::now();
+    let mut phase_started = Instant::now();
+    report(BuildEvent::FrontendStarted);
+
     // Read source file
     let source = fs::read_to_string(source_path)
         .map_err(|e| format!("Failed to read source file: {}", e))?;
@@ -339,6 +365,12 @@ pub fn compile_file_with_config(
     // Extract resolved arithmetic sugar for codegen
     let resolved_sugar = type_checker.take_resolved_sugar();
 
+    report(BuildEvent::FrontendFinished {
+        elapsed: phase_started.elapsed(),
+    });
+    phase_started = Instant::now();
+    report(BuildEvent::IrStarted);
+
     // Generate LLVM IR with type information and external builtins
     // Note: Mutual TCO already works via existing musttail emission for all
     // user-word tail calls. The call_graph is used by type checker for
@@ -362,6 +394,12 @@ pub fn compile_file_with_config(
             &ffi_bindings,
         )
         .map_err(|e| e.to_string())?;
+
+    report(BuildEvent::IrFinished {
+        elapsed: phase_started.elapsed(),
+        bytes: ir.len(),
+        functions: progress::count_functions(&ir),
+    });
 
     // Write IR to file
     let ir_path = output_path.with_extension("ll");
@@ -447,24 +485,37 @@ pub fn compile_file_with_config(
         clang.arg("-Wl,--gc-sections");
     }
 
+    report(BuildEvent::ClangStarted {
+        command: progress::shell_command(&clang),
+    });
+    phase_started = Instant::now();
     let output = clang
         .output()
         .map_err(|e| format!("Failed to run clang: {}", e))?;
+    let clang_elapsed = phase_started.elapsed();
 
     // Clean up temp runtime lib
     fs::remove_file(&runtime_path).ok();
     fs::remove_dir(&runtime_dir).ok();
 
     if !output.status.success() {
+        // The .ll stays in place even without --keep-ir: together with the
+        // clang command reported above it is what reproduces the failure.
         let stderr = String::from_utf8_lossy(&output.stderr);
         return Err(format!("Clang compilation failed:\n{}", stderr));
     }
+    report(BuildEvent::ClangFinished {
+        elapsed: clang_elapsed,
+    });
 
     // Remove temporary IR file unless user wants to keep it
     if !keep_ir {
         fs::remove_file(&ir_path).ok();
     }
 
+    report(BuildEvent::Done {
+        total: build_started.elapsed(),
+    });
     Ok(())
 }
 

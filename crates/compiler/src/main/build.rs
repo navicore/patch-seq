@@ -1,4 +1,8 @@
 //! `seqc build` subcommand: compile a .seq file to an executable.
+//!
+//! Build progress (elapsed per phase, IR size, the exact clang command)
+//! goes to stderr as it happens; stdout carries only the result lines, so
+//! piped and scripted use is unaffected. See docs/design/COMPILE_TIME.md §3.
 
 use std::path::{Path, PathBuf};
 use std::process;
@@ -41,7 +45,13 @@ pub(crate) fn run_build(
         config.loop_yield_cadence = cadence;
     }
 
-    match seqc::compile_file_with_config(input, output, keep_ir, &config) {
+    match seqc::compile_file_with_progress(
+        input,
+        output,
+        keep_ir,
+        &config,
+        seqc::progress::report_to_stderr,
+    ) {
         Ok(_) => {
             println!("Compiled {} -> {}", input.display(), output.display());
 
