@@ -25,8 +25,7 @@ use std::sync::atomic::AtomicBool;
 /// in a typed enum lets lifecycle signals travel through the same
 /// channel as user data without any value collision. `chan.close`
 /// sends one `Closed` sentinel; receivers re-broadcast it so all
-/// blocked consumers in an MPMC fan-out wake up. See issue #499 and
-/// `docs/design/CHAN_CLOSE_SEMANTICS.md`.
+/// blocked consumers in an MPMC fan-out wake up. See issue #499.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ChannelMsg {
     /// Normal value being sent through the channel.

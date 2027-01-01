@@ -59,9 +59,6 @@ pub(crate) struct BuildOptions {
     pub pure_inline: bool,
     /// Bake per-word atomic call counters into the binary.
     pub instrument: bool,
-    /// `None` disables loop lowering; `Some(n)` enables it with a yield
-    /// every `n` iterations. `n` must be a power of two.
-    pub loop_opt_cadence: Option<u32>,
     /// `None` keeps the default (`-O3`).
     pub opt_level: Option<OptLevel>,
     /// Whether to emit debug info. The caller resolves `-g` / `--no-debug`
@@ -75,7 +72,6 @@ pub(crate) fn run_build(input: &Path, output: &Path, opts: BuildOptions) {
         ffi_manifests,
         pure_inline,
         instrument,
-        loop_opt_cadence,
         opt_level,
         debug_info,
     } = opts;
@@ -98,20 +94,6 @@ pub(crate) fn run_build(input: &Path, output: &Path, opts: BuildOptions) {
 
     // Enable per-word instrumentation if requested
     config.instrument = instrument;
-
-    // Enable loop lowering if requested. The yield cadence must be a power of
-    // two (it is used as an AND mask); default 1024.
-    if let Some(cadence) = loop_opt_cadence {
-        if cadence == 0 || !cadence.is_power_of_two() {
-            eprintln!(
-                "Error: --loop-yield-cadence must be a power of two, got {}",
-                cadence
-            );
-            process::exit(1);
-        }
-        config.loop_opt = true;
-        config.loop_yield_cadence = cadence;
-    }
 
     match seqc::compile_file_with_progress(
         input,

@@ -13,8 +13,6 @@
 //! 1. Thread-local arena (fast, bulk-freed on strand exit)
 //! 2. Global allocator (persists across arena resets, used for
 //!    cross-strand transfer)
-//!
-//! See `docs/design/STRING_BYTE_CLEANLINESS.md` for the full design.
 
 use crate::arena;
 use std::fmt;

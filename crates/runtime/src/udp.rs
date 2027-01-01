@@ -12,8 +12,8 @@
 //! validation. Binary protocols (DNS records, NTP packets, OSC
 //! int32 / float32 arguments, multicast TLV, MessagePack-over-UDP)
 //! round-trip through `udp.send-to` / `udp.receive-from` byte for
-//! byte. See `docs/design/STRING_BYTE_CLEANLINESS.md` for the
-//! `SeqString` design that makes this possible.
+//! byte, thanks to the `SeqString` byte-string design (see
+//! `crates/core/src/seqstring.rs`).
 
 use crate::stack::{Stack, pop, push};
 use crate::value::Value;

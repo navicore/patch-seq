@@ -112,9 +112,11 @@ record which pass dominates. Candidates depend on that answer:
   `-inline-threshold=<n>`; measure runtime impact with `benchmarks/`.
 - A different pass (e.g. stack coloring or correlated propagation on very
   large functions): bound that pass instead.
-- Interaction with `--loop-opt`: lowering self-tail-recursion to native
-  loops removes `musttail` calls and changes the inliner's input; measure
-  seq-lisp with and without it.
+- Shape of self-tail-recursion: specialization lowers specializable
+  self-recursive words to register variants with a `musttail` self-call
+  (ARCHITECTURE §9), so that is the inliner's input to measure. (The
+  `--loop-opt` experiment, which would have removed the `musttail` calls
+  entirely, is no longer in the tree.)
 
 The goal is **predictability**: a small source change must not change
 compile time by 25×.

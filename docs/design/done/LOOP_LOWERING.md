@@ -133,6 +133,9 @@ loop:
 
 ## Status: Resolved by Specialization (2026-06)
 
+> 2027-01: the `--loop-opt` scaffold described under "What landed anyway" was
+> removed from the tree. The decision is recorded in `ARCHITECTURE.md` §9.
+
 While implementing Phase 1, investigation revealed that the **register-based
 specialization** system (`codegen/specialization/`) already solves the
 performance problem this design targeted.

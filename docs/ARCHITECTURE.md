@@ -266,8 +266,6 @@ chan chan.close                    # ( Channel -- )
 chan.yield                        # Let other strands run
 ```
 
-**Note:** Current implementation has known issues with heavy concurrent workloads.
-
 ### Why May (Not Tokio)
 
 Seq uses the `may` crate for stackful coroutines (fibers) rather than Rust's
@@ -581,11 +579,12 @@ editing this one.
   specializes. Loop lowering was neutral for specializable loops (dead code) and
   within noise otherwise, because LLVM already tail-call-eliminates `musttail`
   self-recursion.
-- **Rejected.** Phase-1 loop lowering as the default (it landed behind `--loop-opt`,
-  off by default, and does not beat the status quo); register promotion across
-  the loop back-edge (no measured hot loop of that shape justified the cost).
-- **Consequences.** `--loop-opt` is experimental. Register promotion can be layered
-  onto the existing scaffold if a non-specializable tight loop with primitive
+- **Rejected.** Phase-1 loop lowering (it landed behind `--loop-opt`, off by
+  default, did not beat the status quo, and was removed from the tree in
+  2027-01); register promotion across the loop back-edge (no measured hot loop of
+  that shape justified the cost).
+- **Consequences.** Loop lowering is no longer in the tree, so register promotion
+  would be a fresh implementation if a non-specializable tight loop with primitive
   loop-carried state becomes a measured bottleneck.
 
 ### Command history belongs to `vim-line` (2026-06)

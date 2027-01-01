@@ -28,8 +28,9 @@ ship in `std:loops` as recursion + TCO; `while`/`until` remain — they need
 row-polymorphic quotation effects that cannot be expressed in stdlib.)*
 Recursion-only iteration is the single biggest barrier to
 adoption. TCO makes it *correct* but not *ergonomic*. Even experienced
-concatenative programmers expect loop combinators. The LOOP_LOWERING design
-addresses the performance angle; the ergonomic angle needs loop *words*
+concatenative programmers expect loop combinators. The performance angle is
+addressed by register-based specialization (ARCHITECTURE §9); the ergonomic
+angle needs loop *words*
 (`times`, `while`, `until`, `each-integer`) that desugar to recursion or
 get native codegen. Factor has `each`, `times`, `while`, `until` — these
 are table-stakes.

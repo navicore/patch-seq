@@ -195,14 +195,6 @@ pub struct CompilerConfig {
     /// When true, each word entry point gets an `atomicrmw add` counter.
     /// Use with `SEQ_REPORT=words` to see call counts at exit.
     pub instrument: bool,
-
-    /// Lower self-tail-recursive words to native LLVM loops instead of
-    /// `musttail` calls. See `docs/design/done/LOOP_LOWERING.md`. Opt-in.
-    pub loop_opt: bool,
-
-    /// Iterations between cooperative yields inside a lowered loop.
-    /// Must be a power of two (used as an AND mask). Default 1024.
-    pub loop_yield_cadence: u32,
 }
 
 impl Default for CompilerConfig {
@@ -216,8 +208,6 @@ impl Default for CompilerConfig {
             optimization_level: OptimizationLevel::default(),
             debug_info: true,
             instrument: false,
-            loop_opt: false,
-            loop_yield_cadence: 1024,
         }
     }
 }
@@ -276,26 +266,6 @@ impl CompilerConfig {
     /// Set whether to embed DWARF debug info (default: yes)
     pub fn with_debug_info(mut self, debug_info: bool) -> Self {
         self.debug_info = debug_info;
-        self
-    }
-
-    /// Enable loop lowering for self-tail-recursive words.
-    pub fn with_loop_opt(mut self) -> Self {
-        self.loop_opt = true;
-        self
-    }
-
-    /// Set the loop-opt yield cadence. Must be a power of two greater than 0.
-    ///
-    /// # Panics
-    ///
-    /// Panics if `cadence` is not a power of two.
-    pub fn with_loop_yield_cadence(mut self, cadence: u32) -> Self {
-        assert!(
-            cadence > 0 && cadence.is_power_of_two(),
-            "loop yield cadence must be a power of two, got {cadence}"
-        );
-        self.loop_yield_cadence = cadence;
         self
     }
 
