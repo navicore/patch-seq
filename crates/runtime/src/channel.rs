@@ -25,8 +25,7 @@
 //!
 //! Issue #499: `chan.close` is real, not "equivalent to drop". The
 //! implementation uses the same typed-sentinel pattern as `WeaveChannelData`
-//! — see `crates/core/src/value.rs::ChannelMsg` and
-//! `docs/design/CHAN_CLOSE_SEMANTICS.md`.
+//! — see `crates/core/src/value.rs::ChannelMsg`.
 //!
 //! - `chan.close` atomically sets a shared `closed` flag (CAS) and, on the
 //!   first close, enqueues a single `ChannelMsg::Closed` sentinel.

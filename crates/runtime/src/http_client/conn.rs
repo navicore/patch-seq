@@ -5,8 +5,7 @@
 //! has both a TCP and a TLS arm pulls in *both* arms' drop glue at any
 //! reachable drop site, which forces rustls's per-connection drop
 //! chain into the final binary even when no Seq program uses
-//! `net.http.*` or `net.tls.client`. (See `docs/design/done/NO_DEAD_CODE.md`
-//! and the PR4 review thread.)
+//! `net.http.*` or `net.tls.client`. (See the PR4 review thread.)
 //!
 //! A trait object decouples the two: the vtable for the TLS-wrapped
 //! stream is emitted only inside `tls::dial_tls`, which is itself

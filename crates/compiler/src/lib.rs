@@ -320,7 +320,7 @@ pub fn compile_file_with_progress(
 
     // Type check (validates stack effects, especially for conditionals)
     let mut type_checker = TypeChecker::new();
-    type_checker.set_call_graph(call_graph.clone());
+    type_checker.set_call_graph(call_graph);
 
     // Register external builtins with the type checker
     // All external builtins must have explicit effects (v2.0 requirement)
@@ -389,7 +389,6 @@ pub fn compile_file_with_progress(
     if config.debug_info {
         codegen.set_source_file(source_path.to_path_buf());
     }
-    codegen.set_call_graph(call_graph);
     let ir = codegen
         .codegen_program_with_ffi(
             &program,
@@ -479,7 +478,7 @@ pub fn compile_file_with_progress(
     // the entry point; GNU ld / lld do the same via section
     // reachability. Other targets (notably Windows-MSVC, where clang
     // calls `link.exe`) get no flag — `--gc-sections` would be
-    // rejected. See docs/design/done/NO_DEAD_CODE.md.
+    // rejected.
     if cfg!(target_os = "macos") {
         clang.arg("-Wl,-dead_strip");
     } else if cfg!(target_os = "linux") {
@@ -564,9 +563,6 @@ pub fn compile_to_ir_with_config(source: &str, config: &CompilerConfig) -> Resul
 
     type_checker.check_program(&program)?;
 
-    // Build the call graph for self-recursion classification (loop lowering).
-    let call_graph = call_graph::CallGraph::build(&program);
-
     let quotation_types = type_checker.take_quotation_types();
     let statement_types = type_checker.take_statement_top_types();
     let aux_max_depths = type_checker.take_aux_max_depths();
@@ -577,7 +573,6 @@ pub fn compile_to_ir_with_config(source: &str, config: &CompilerConfig) -> Resul
     codegen.set_aux_slot_counts(aux_max_depths);
     codegen.set_quotation_aux_slot_counts(quotation_aux_depths);
     codegen.set_resolved_sugar(resolved_sugar);
-    codegen.set_call_graph(call_graph);
     codegen
         .codegen_program_with_config(&program, quotation_types, statement_types, config)
         .map_err(|e| e.to_string())

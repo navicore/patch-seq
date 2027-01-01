@@ -1,14 +1,13 @@
 //! Asserts the binary produced by `seqc build` contains no symbols
-//! from crates the source program does not reference. Encodes the
-//! goal of `docs/design/done/NO_DEAD_CODE.md` as a runnable test.
+//! from crates the source program does not reference — the structural
+//! no-dead-code guarantee as a runnable test.
 //!
 //! On Linux, `-Wl,--gc-sections` drives this to zero and the test
 //! passes. On macOS, `-Wl,-dead_strip` leaves a small residue of
 //! `ring` asm kernels that survive linker reachability analysis
 //! because they are referenced via inline assembly the linker cannot
-//! see; the test is `#[ignore]`d on macOS for that reason. The
-//! residue is documented in `docs/design/done/NO_DEAD_CODE.md`. To
-//! inspect it manually:
+//! see; the test is `#[ignore]`d on macOS for that reason.
+//! To inspect it manually:
 //!
 //! ```text
 //! cargo test --release -p seq-compiler --test no_dead_code -- --ignored --nocapture
@@ -57,8 +56,6 @@ const FORBIDDEN_FOR_HELLO: &[&str] = &[
 // adding one similar instantiation) still triggers the test if
 // something larger is going wrong.
 //
-// See `docs/design/done/NO_DEAD_CODE.md` for the per-entry breakdown
-// of what these are and the bisect notes that justify the bound.
 const TOLERATED_FOR_HELLO: &[(&str, usize)] = &[
     // PR4 (HTTP rewrite, PR #?): the `Box::new(stream) as
     // Box<dyn HttpStream + Send>` trait-object cast inside
@@ -83,12 +80,11 @@ const TOLERATED_FOR_HELLO: &[(&str, usize)] = &[
 // `just check-binary-contents` recipe forces release.
 //
 // macOS is also gated: 4 hand-written `ring` asm kernels are
-// referenced via inline assembly the linker cannot prove dead. See
-// docs/design/done/NO_DEAD_CODE.md.
+// referenced via inline assembly the linker cannot prove dead.
 #[test]
 #[cfg_attr(
     any(target_os = "macos", debug_assertions),
-    ignore = "release-only; macOS additionally leaves 4 ring asm stragglers — see docs/design/done/NO_DEAD_CODE.md"
+    ignore = "release-only; macOS additionally leaves 4 ring asm stragglers"
 )]
 fn hello_world_binary_contains_no_unreferenced_capabilities() {
     let tmp = TempDir::new().expect("create tempdir");
