@@ -2,7 +2,7 @@
 //!
 //! Detects self-tail-recursive words matching the Phase 1 pattern and lowers
 //! them to native LLVM loops instead of `musttail` calls. See
-//! `docs/design/LOOP_LOWERING.md`.
+//! `docs/design/done/LOOP_LOWERING.md`.
 //!
 //! # Phase 1 Pattern
 //!

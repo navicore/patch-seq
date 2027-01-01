@@ -72,7 +72,7 @@ pub(super) fn add_docs(docs: &mut HashMap<&'static str, &'static str>) {
     docs.insert("test.fail-count", "Get the number of failed assertions.");
 
     // Time Operations
-    docs.insert("time.now", "Get current Unix timestamp in seconds.");
+    docs.insert("time.now", "Get current Unix timestamp in microseconds.");
     docs.insert(
         "time.nanos",
         "Get high-resolution monotonic time in nanoseconds.",

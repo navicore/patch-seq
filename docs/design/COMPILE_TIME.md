@@ -8,7 +8,7 @@ real programs that compile is slow and — worse — **unpredictable**: a
 document records the evidence, the hypothesis, and a plan to make compile
 time (a) controllable for the dev loop and (b) bounded for release builds.
 
-This is the compile-time sibling of [Loop Lowering](LOOP_LOWERING.md),
+This is the compile-time sibling of [Loop Lowering](done/LOOP_LOWERING.md),
 which addresses runtime performance.
 
 ## Evidence (seq-lisp, seqc 7.7.6, clang 18.1.3, 2026-12)

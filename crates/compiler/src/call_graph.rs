@@ -84,7 +84,7 @@ impl CallGraph {
     ///
     /// This is stricter than `is_recursive`: mutual recursion (e.g. `ping`/
     /// `pong`) is *not* self-recursive. Used by loop lowering
-    /// (`docs/design/LOOP_LOWERING.md`) to find candidates for native loop
+    /// (`docs/design/done/LOOP_LOWERING.md`) to find candidates for native loop
     /// codegen — only direct self-recursion can be lowered to a single loop.
     pub fn is_self_recursive(&self, word: &str) -> bool {
         self.edges

@@ -11,7 +11,8 @@ on:
 #
 # `runs-on: navicore-rust` targets the custom job image at
 # git.navicore.tech/navicore/navicore-forgejo-runner:latest, which has
-# Rust 1.95.0, clang-19, and just pre-installed. See
+# Rust (version pinned in that image's Dockerfile), clang-19, and just
+# pre-installed. See
 # ../navicore-forgejo-runner for the image definition.
 
 jobs:

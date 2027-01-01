@@ -1357,7 +1357,7 @@ fn test_no_instrument_no_counters() {
 }
 
 // =========================================================================
-// Loop lowering (--loop-opt) tests. See docs/design/LOOP_LOWERING.md.
+// Loop lowering (--loop-opt) tests. See docs/design/done/LOOP_LOWERING.md.
 // =========================================================================
 
 /// Generate IR for `program` with loop-opt enabled (cadence 1024) and a call

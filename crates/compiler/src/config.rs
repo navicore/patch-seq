@@ -197,7 +197,7 @@ pub struct CompilerConfig {
     pub instrument: bool,
 
     /// Lower self-tail-recursive words to native LLVM loops instead of
-    /// `musttail` calls. See `docs/design/LOOP_LOWERING.md`. Opt-in.
+    /// `musttail` calls. See `docs/design/done/LOOP_LOWERING.md`. Opt-in.
     pub loop_opt: bool,
 
     /// Iterations between cooperative yields inside a lowered loop.

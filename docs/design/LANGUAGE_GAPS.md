@@ -23,7 +23,10 @@ how likely a motivated user is to hit it in the first week of serious use.
 
 ### Tier 1: Blocking — users will hit these in the first hour
 
-**No loops.** Recursion-only iteration is the single biggest barrier to
+**No loops.** *(Mostly addressed: `times`, `each-integer` and `integer-fold`
+ship in `std:loops` as recursion + TCO; `while`/`until` remain — they need
+row-polymorphic quotation effects that cannot be expressed in stdlib.)*
+Recursion-only iteration is the single biggest barrier to
 adoption. TCO makes it *correct* but not *ergonomic*. Even experienced
 concatenative programmers expect loop combinators. The LOOP_LOWERING design
 addresses the performance angle; the ergonomic angle needs loop *words*
@@ -78,17 +81,20 @@ the compiler can't enforce that you check the Bool. A `Result T E` or even
 errors. The `union` + `match` machinery already exists — this is a stdlib
 + convention issue more than a language issue.
 
-**No standard iteration protocol.** `list.map`, `list.filter`, `list.fold`
+**No standard iteration protocol.** *(Partly addressed: `map.each` and
+`map.fold` exist; `map.entries`, `map.map` and string iteration remain.)*
+`list.map`, `list.filter`, `list.fold`
 exist but maps have no `map.each`, `map.fold`, or `map.map`. Strings have
 no character iterator. There's no generic "iterable" concept. Users
 building anything data-oriented will need to iterate maps immediately.
 
-**String building is painful.** Constructing output requires chains of
+**String building is painful.** *(Partly addressed: `string.join` exists;
+formatting and interpolation remain.)* Constructing output requires chains of
 `string.concat`. A `string.join` (list of strings + separator → string)
 and `string.format` or interpolation would cover 90% of cases. Even just
 `join` on lists would be a huge quality-of-life win.
 
-**No integer negation word.** `0 swap i.-` is a constant papercut. `i.neg`
+**No integer negation word.** *(Done: `i.neg` / `negate`.)* `0 swap i.-` is a constant papercut. `i.neg`
 or `negate` is trivial to add.
 
 **Union variants are limited to 4 fields.** Modeling anything with more
@@ -120,7 +126,7 @@ and `list.zip` are expected.
 `os.exec` or `os.shell` that returns (stdout, stderr, exit-code) is
 essential for scripting use cases.
 
-**No date/time formatting.** `time.now` returns epoch millis but there's
+**No date/time formatting.** `time.now` returns epoch microseconds but there's
 no way to format or parse timestamps.
 
 ### Tier 4: Polish — users notice these when comparing to other languages
@@ -144,12 +150,14 @@ Error variant would help debugging.
 
 1. **Loop combinators** — `times`, `each-integer`, `while` (stdlib words
    backed by recursion+TCO initially, native loops later via LOOP_LOWERING)
+   *— `times` and `each-integer` shipped; `while` remains.*
 2. **Map iteration** — `map.each`, `map.fold`, `map.entries`
-3. **String utilities** — `string.join`, `i.neg`, `list.reverse`
+   *— `map.each` and `map.fold` shipped; `map.entries` remains.*
+3. **String utilities** — `string.join`, `i.neg`, `list.reverse` *— shipped.*
 4. **Result convention** — stdlib `Result` union + `result.map`,
    `result.bind` combinators
 5. **Named locals** — even a minimal form drastically improves readability
-6. **Arithmetic sugar** — resolve `+` `-` `*` `/` from inferred types
+6. **Arithmetic sugar** — resolve `+` `-` `*` `/` from inferred types *— shipped.*
 7. **Variant narrowing** — flow-type `is-X?` quotations; reject bare
    `X-field` outside a narrowing (ROADMAP: flow typing through combinators)
 8. **Stack-overflow safety** — guard page + clean failure, ideally trappable

@@ -256,10 +256,11 @@ Seq uses May coroutines for cooperative concurrency:
 # Spawn a strand (green thread)
 [ ... code ... ] strand.spawn    # ( Quotation -- Int ) returns strand ID
 
-# Channels for communication
-chan.make                         # ( -- Int ) returns channel ID
-value chan-id chan.send            # ( Value Int -- )
-chan-id chan.receive               # ( Int -- Value )
+# Channels are values: chan.make leaves a Channel on the stack
+chan.make                         # ( -- Channel )
+value chan chan.send               # ( Value Channel -- Bool ) false if closed
+chan chan.receive                  # ( Channel -- Value Bool ) false if closed
+chan chan.close                    # ( Channel -- )
 
 # Cooperative yield
 chan.yield                        # Let other strands run
@@ -330,6 +331,7 @@ The scheduler can be tuned via environment variables:
 |----------|---------|-------------|
 | `SEQ_STACK_SIZE` | 131072 (128KB) | Coroutine stack size in bytes |
 | `SEQ_POOL_CAPACITY` | 10000 | Cached coroutine pool size |
+| `SEQ_YIELD_INTERVAL` | 0 (disabled) | Yield to the scheduler every N tail calls (the safety valve for tight TCO loops) |
 | `SEQ_WATCHDOG_SECS` | 0 (disabled) | Threshold for "stuck strand" detection |
 | `SEQ_WATCHDOG_INTERVAL` | 5 | Watchdog check frequency (seconds) |
 | `SEQ_WATCHDOG_ACTION` | warn | Action on stuck strand: `warn` or `exit` |
@@ -347,8 +349,9 @@ The runtime includes optional diagnostics for production debugging:
 These are controlled by the `diagnostics` Cargo feature (enabled by default):
 
 ```toml
-# In Cargo.toml - disable for minimal overhead
-seq-runtime = { version = "...", default-features = false }
+# In Cargo.toml - disable for minimal overhead, keeping the rest of the
+# default feature set (full, report-json)
+seq-runtime = { version = "...", default-features = false, features = ["full", "report-json"] }
 ```
 
 When disabled, the runtime skips strand registry operations and signal handler
@@ -458,7 +461,9 @@ because it just `exec`s the compiled binary.
 `seqc build` reports each phase to stderr as it happens (`seqc: …` lines:
 elapsed time per phase, the IR's size and function count, and the exact
 clang command), so a slow `clang -O3` reads as a number rather than a hang.
-stdout carries only `Compiled X -> Y`. See `docs/design/COMPILE_TIME.md` §3.
+stdout carries only `Compiled X -> Y`. Optimization level and debug info
+are covered in the Language Guide's
+[Build Optimization and Debug Info](language-guide.md#build-optimization-and-debug-info).
 
 ```bash
 # Compile a .seq file
@@ -506,9 +511,13 @@ json-empty-object "name" json-string "John" json-string obj-with
 
 ## Current Limitations
 
-1. **No loop keywords** - Use recursion with TCO (tail call optimization is guaranteed)
-2. **Serialization size limits** - Arrays > 3 elements, objects > 2 pairs show as `[...]`/`{...}`
-3. **roll type checking** - `3 roll` works at runtime but type checker can't fully verify
+1. **No `while`/`until`** - Counted loops ship in `std:loops` (`times`,
+   `each-integer`, `integer-fold`); anything else is recursion with TCO
+   (tail call optimization is guaranteed)
+2. **Serialization size limits** - `json-serialize-array` handles 0–3 elements
+   and `json-serialize-object` 0–2 pairs; larger values show as `[...]`/`{...}`
+3. **roll type checking** - a literal depth (`3 roll`) is checked precisely; a
+   computed depth is typed as the approximation `( ..a T Int -- ..a T )`
 
 ## Building and CI
 
@@ -535,10 +544,11 @@ failures locally.
 The Rust toolchain is pinned in two places that must always agree:
 
 - `rust-toolchain.toml` — used by `rustup` for local development
-- `.forgejo/workflows/*.yml` — every workflow that calls
-  `dtolnay/rust-toolchain@master` declares the same explicit
-  `toolchain:` input (`ci-linux.yml`, `release.yml`, `bench.yml`,
-  `bench-calibrate.yml`)
+- `.forgejo/workflows/*.yml` — the workflows that call
+  `dtolnay/rust-toolchain@master` (`bench.yml`, `bench-calibrate.yml`)
+  declare the same explicit `toolchain:` input. `ci-linux.yml` and
+  `release.yml` have no toolchain step: they run on the `navicore-rust`
+  runner image, whose Rust version is pinned in that image's Dockerfile.
 
 All cargo commands in the `ci` pipeline use `--locked` so a stale
 `Cargo.lock` is a build failure rather than a silent re-resolve.
@@ -553,3 +563,41 @@ All cargo commands in the `ci` pipeline use `--locked` so a stale
 # With arguments
 /tmp/prog arg1 arg2
 ```
+
+## Architectural Decisions (arc42 §9)
+
+Terse memory of consequential decisions: what was decided, why, what was
+rejected, and what we accept as a consequence. Reversing one requires
+engaging with its rationale here and adding a superseding entry — not
+editing this one.
+
+### Self-recursive loop performance: register-based specialization, not loop lowering (2026-06)
+
+- **Decision.** The performance of self-recursive words over `Int`/`Float`/`Bool`
+  is addressed by `codegen/specialization/` — a register-register variant with a
+  `musttail` self-call that LLVM turns into a loop — not by emitting native
+  loops for recursion.
+- **Rationale.** Every checkpoint benchmark (fib, sum_squares, primes, leibniz_pi)
+  specializes. Loop lowering was neutral for specializable loops (dead code) and
+  within noise otherwise, because LLVM already tail-call-eliminates `musttail`
+  self-recursion.
+- **Rejected.** Phase-1 loop lowering as the default (it landed behind `--loop-opt`,
+  off by default, and does not beat the status quo); register promotion across
+  the loop back-edge (no measured hot loop of that shape justified the cost).
+- **Consequences.** `--loop-opt` is experimental. Register promotion can be layered
+  onto the existing scaffold if a non-specializable tight loop with primitive
+  loop-carried state becomes a measured bottleneck.
+
+### Command history belongs to `vim-line` (2026-06)
+
+- **Decision.** `vim-line` owns both halves of command history: the keymap →
+  intent side (`k`/`j` emit history motions in normal mode) and a pure,
+  host-agnostic history `Store` that hosts compose.
+- **Rationale.** Storage was reinvented per host (seqr had one, patch-prolog's
+  `plgr` hand-rolled a `Vec`), and `k`/`j` emitted no history intent, unlike
+  every readline vi-mode.
+- **Constraints kept.** The `vim-line` core stays free of text ownership and I/O;
+  existing `Action` variants and arrow-key behavior are unchanged; multi-line
+  motion still wins when there are lines.
+- **Consequences.** seqr consumes `vim_line::history`; the `plgr` migration is
+  pending in that repository.
