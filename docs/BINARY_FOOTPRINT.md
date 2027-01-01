@@ -80,12 +80,14 @@ slice/string operations that any Rust binary carries. Not Seq-specific
 
 ## DWARF and the backtrace tradeoff
 
-`seqc build` passes `-g` to clang on every build, embedding DWARF
-debug sections. On Linux that DWARF lives *inside* the binary and
-dominates the default artifact — about 6 MB of the ~6.7 MB hello-world
-build. On macOS the debug info goes into a separate `.dSYM` bundle
-instead, so the default binary is already small (~1.7 MB) and
-stripping it barely changes the size.
+`seqc build` embeds DWARF debug sections on every build by default.
+Nearly all of it comes from the runtime archive; the Seq code's own
+debug info (emitted as IR metadata, which `-g` preserves) is a small
+addition that `--no-debug` removes. On Linux that DWARF lives *inside*
+the binary and dominates the default artifact — about 6 MB of the
+~6.7 MB hello-world build. On macOS the debug info goes into a separate
+`.dSYM` bundle instead, so the default binary is already small (~1.7 MB)
+and stripping it barely changes the size.
 
 The DWARF is what lets a panic from generated Seq code resolve back
 to a source line in your `.seq` file rather than a hex address. It's

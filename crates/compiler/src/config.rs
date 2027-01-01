@@ -39,6 +39,24 @@ pub enum OptimizationLevel {
     /// Aggressive optimizations (default for production builds)
     #[default]
     O3,
+    /// Optimize for size
+    Os,
+    /// Optimize aggressively for size
+    Oz,
+}
+
+impl OptimizationLevel {
+    /// The flag `seqc` passes to clang for this level.
+    pub fn clang_flag(self) -> &'static str {
+        match self {
+            OptimizationLevel::O0 => "-O0",
+            OptimizationLevel::O1 => "-O1",
+            OptimizationLevel::O2 => "-O2",
+            OptimizationLevel::O3 => "-O3",
+            OptimizationLevel::Os => "-Os",
+            OptimizationLevel::Oz => "-Oz",
+        }
+    }
 }
 
 /// Definition of an external builtin function
@@ -167,6 +185,12 @@ pub struct CompilerConfig {
     /// Optimization level for clang compilation
     pub optimization_level: OptimizationLevel,
 
+    /// Embed DWARF debug info (`clang -g`) so a runtime panic resolves
+    /// back to a `.seq:line` via the standard backtrace path. On by
+    /// default. Pure metadata — no runtime cost — but it is most of the
+    /// default binary's size on Linux (see docs/BINARY_FOOTPRINT.md).
+    pub debug_info: bool,
+
     /// Bake per-word atomic call counters into the binary.
     /// When true, each word entry point gets an `atomicrmw add` counter.
     /// Use with `SEQ_REPORT=words` to see call counts at exit.
@@ -190,6 +214,7 @@ impl Default for CompilerConfig {
             ffi_manifest_paths: Vec::new(),
             pure_inline_test: false,
             optimization_level: OptimizationLevel::default(),
+            debug_info: true,
             instrument: false,
             loop_opt: false,
             loop_yield_cadence: 1024,
@@ -245,6 +270,12 @@ impl CompilerConfig {
     /// Set the optimization level for compilation
     pub fn with_optimization_level(mut self, level: OptimizationLevel) -> Self {
         self.optimization_level = level;
+        self
+    }
+
+    /// Set whether to embed DWARF debug info (default: yes)
+    pub fn with_debug_info(mut self, debug_info: bool) -> Self {
+        self.debug_info = debug_info;
         self
     }
 

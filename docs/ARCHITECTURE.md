@@ -464,6 +464,9 @@ stdout carries only `Compiled X -> Y`. See `docs/design/COMPILE_TIME.md` §3.
 # Compile a .seq file
 ./target/release/seqc build myprogram.seq -o myprogram
 
+# Dev loop on a large program: -O0 compiles in seconds instead of minutes
+./target/release/seqc build myprogram.seq -o myprogram -O0
+
 # Keep IR for inspection
 ./target/release/seqc build myprogram.seq -o myprogram --keep-ir
 cat myprogram.ll
