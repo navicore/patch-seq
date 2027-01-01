@@ -115,7 +115,10 @@ seqc: total: 647 ms
 ```
 
 stdout is unchanged (`Compiled X -> Y`), so piped and LSP use is
-unaffected. The library is silent unless a caller passes a reporter
+unaffected. On failure the stream stops at the phase that failed — no
+`done in` for it — and `Error: …` follows; a failed clang leaves the
+`.ll` in place so the printed command can be re-run by hand. The library
+is silent unless a caller passes a reporter
 (`seqc::compile_file_with_progress`); `seqc test`, script mode and the
 REPL still compile silently. The clang line is a shell command that can
 be re-run by hand for §2's measurements — compile-only runs

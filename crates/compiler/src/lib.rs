@@ -492,18 +492,21 @@ pub fn compile_file_with_progress(
     let output = clang
         .output()
         .map_err(|e| format!("Failed to run clang: {}", e))?;
-    report(BuildEvent::ClangFinished {
-        elapsed: phase_started.elapsed(),
-    });
+    let clang_elapsed = phase_started.elapsed();
 
     // Clean up temp runtime lib
     fs::remove_file(&runtime_path).ok();
     fs::remove_dir(&runtime_dir).ok();
 
     if !output.status.success() {
+        // The .ll stays in place even without --keep-ir: together with the
+        // clang command reported above it is what reproduces the failure.
         let stderr = String::from_utf8_lossy(&output.stderr);
         return Err(format!("Clang compilation failed:\n{}", stderr));
     }
+    report(BuildEvent::ClangFinished {
+        elapsed: clang_elapsed,
+    });
 
     // Remove temporary IR file unless user wants to keep it
     if !keep_ir {

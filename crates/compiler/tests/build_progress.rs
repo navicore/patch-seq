@@ -97,3 +97,78 @@ fn build_streams_progress_to_stderr_and_keeps_stdout_clean() {
     );
     assert!(lines[6].starts_with("seqc: total: "), "{lines:?}");
 }
+
+/// A clang that passes the version gate but fails to compile anything.
+#[cfg(unix)]
+fn write_failing_clang(dir: &std::path::Path) {
+    use std::os::unix::fs::PermissionsExt;
+    let path = dir.join("clang");
+    fs::write(
+        &path,
+        "#!/bin/sh\n\
+         if [ \"$1\" = \"--version\" ]; then echo \"clang version 18.1.3\"; exit 0; fi\n\
+         echo \"fake clang: simulated failure\" >&2\n\
+         exit 1\n",
+    )
+    .expect("write fake clang");
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).expect("chmod fake clang");
+}
+
+/// A phase's `Finished` event follows its `Started` only on success, and
+/// the stream stops at the first error: a failed clang gets no
+/// `done in`, no `total`, and the error follows the clang command line.
+#[test]
+#[cfg(unix)]
+fn failed_clang_stops_the_progress_stream() {
+    let tmp = TempDir::new().expect("create tempdir");
+    let src = tmp.path().join("hello.seq");
+    let bin = tmp.path().join("hello");
+    fs::write(&src, HELLO_SOURCE).expect("write hello.seq");
+    let clang_dir = tmp.path().join("fakebin");
+    fs::create_dir(&clang_dir).expect("mkdir fakebin");
+    write_failing_clang(&clang_dir);
+
+    let path = format!(
+        "{}:{}",
+        clang_dir.display(),
+        std::env::var("PATH").expect("PATH")
+    );
+    let output = Command::new(SEQC)
+        .args(["build"])
+        .arg(&src)
+        .arg("-o")
+        .arg(&bin)
+        .env("PATH", path)
+        .output()
+        .expect("run seqc build");
+
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        !output.status.success(),
+        "clang failure must fail the build:\n{stderr}"
+    );
+    assert!(
+        output.stdout.is_empty(),
+        "stdout must stay empty on failure: {:?}",
+        String::from_utf8_lossy(&output.stdout)
+    );
+
+    let progress: Vec<&str> = stderr
+        .lines()
+        .filter(|line| line.starts_with("seqc: "))
+        .collect();
+    assert_eq!(progress.len(), 5, "{stderr}");
+    assert!(progress[4].starts_with(CLANG_LINE), "{stderr}");
+    assert!(!progress[4].contains("done in"), "{stderr}");
+    assert!(!stderr.contains("seqc: total:"), "{stderr}");
+    assert!(
+        stderr.contains("Error: Clang compilation failed:\nfake clang: simulated failure"),
+        "{stderr}"
+    );
+    // The IR is left in place even without --keep-ir: with the command line
+    // reported above, it reproduces the failure by hand.
+    assert!(
+        bin.with_extension("ll").exists(),
+        ".ll kept on clang failure"
+    );
+}
