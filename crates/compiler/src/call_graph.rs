@@ -16,8 +16,8 @@
 //!    to identify mutually recursive tail calls, enabling correct type inference
 //!    for patterns like even/odd that would otherwise require branch unification.
 //!
-//! 2. **Future optimizations**: The call graph infrastructure can support dead code
-//!    detection, inlining decisions, and diagnostic tools.
+//! 2. **Codegen inlining decisions**: Words in recursive SCCs must not be
+//!    force-inlined, since doing so repeatedly duplicates the cycle (Issue #640).
 //!
 //! # Implementation Details
 //!
@@ -32,7 +32,7 @@
 //! The existing codegen already emits `musttail` for all tail calls to user-defined
 //! words (see `codegen/statements.rs`). This means mutual TCO works automatically
 //! without needing explicit call graph checks in codegen. The call graph is primarily
-//! used for type checking, not for enabling TCO.
+//! used for type checking and inlining decisions, not for enabling TCO.
 
 use crate::ast::{Program, Statement};
 use std::collections::{HashMap, HashSet};

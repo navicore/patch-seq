@@ -7,6 +7,7 @@ use super::{
     CodeGen, CodeGenError, emit_runtime_decls, ffi_c_args, ffi_return_type, get_target_triple,
 };
 use crate::ast::{Program, WordDef};
+use crate::call_graph::CallGraph;
 use crate::config::CompilerConfig;
 use crate::ffi::FfiBindings;
 use crate::types::{StackType, Type};
@@ -120,6 +121,13 @@ impl CodeGen {
         self.statement_types = statement_types;
         // resolved_sugar is set separately via set_resolved_sugar()
         self.unions = program.unions.clone();
+        let call_graph = CallGraph::build(program);
+        self.recursive_words = call_graph
+            .recursive_cycles()
+            .iter()
+            .flatten()
+            .cloned()
+            .collect();
         self.external_builtins = config
             .external_builtins
             .iter()

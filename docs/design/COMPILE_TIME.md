@@ -99,27 +99,70 @@ The open question below (a `-O0` default for `--instrument` /
 
 ### 2. Identify and bound the blowup
 
-Hypothesis: the LLVM inliner expanding across the recursive word cluster
-(superlinear in the number of mutually recursive functions), since Seq
-words are emitted as separate functions with many call sites each.
+**Status: implemented (#640).** The cause was forced inlining across
+mutually recursive word cycles, not LLVM's ordinary inline threshold.
 
-First step is measurement, not guessing: run clang with
-`-mllvm -time-passes` on the seq-lisp IR before/after the change and
-record which pass dominates. Candidates depend on that answer:
+#### Measurement (2027-01-01, clang 18.1.3)
 
-- Inliner: emit `noinline` on word functions above an instruction
-  threshold, or pass `-mllvm -inline-instr-limit=<n>` /
-  `-inline-threshold=<n>`; measure runtime impact with `benchmarks/`.
-- A different pass (e.g. stack coloring or correlated propagation on very
-  large functions): bound that pass instead.
-- Shape of self-tail-recursion: specialization lowers specializable
-  self-recursive words to register variants with a `musttail` self-call
-  (ARCHITECTURE §9), so that is the inliner's input to measure. (The
-  `--loop-opt` experiment, which would have removed the `musttail` calls
-  entirely, is no longer in the tree.)
+The current compiler reproduced the reported 818-function, 2,356,110-byte
+seq-lisp IR exactly. On Clang 18's new pass manager, `-mllvm -time-passes`
+reports only IR parsing; `-ftime-report` and `-ftime-trace` provide the
+useful breakdown.
 
-The goal is **predictability**: a small source change must not change
-compile time by 25×.
+The unprofiled `clang -O3 -g -c` run took **12m26s** and peaked at
+**2.05 GiB**. The profiled run showed:
+
+| Phase | Wall time |
+|---|---:|
+| Middle-end optimization passes | 82.8 s |
+| Middle-end analyses | 7.0 s |
+| Machine-code generation passes | 699.2 s |
+| — Greedy register allocation | 367.3 s |
+| — Register coalescing | 61.7 s |
+
+Nine evaluator functions accounted for nearly all the machine-code time.
+`seq_eval_all_quiet` alone took 167.7 s and `seq_eval_all_print` 136.5 s.
+The optimized IR was **279 MB**: each of those nine functions grew to
+24.5–25 MB and roughly 200,000 calls.
+
+Seq marked small words `alwaysinline` unless they directly called
+themselves. That check missed mutual recursion. LLVM's always-inliner
+repeatedly copied the evaluator's recursive cycle into each root function;
+register allocation then bore the cost. Bounding the normal inliner or
+adding `noinline` by instruction count would not address the mechanism.
+
+#### Fix
+
+Codegen now uses the existing Tarjan-SCC `CallGraph` analysis and withholds
+`alwaysinline` from every word in a direct or mutual recursive cycle.
+Small non-recursive words remain force-inlined. There are no new Clang
+flags, semantic changes, or non-deterministic IR inputs.
+
+For seq-lisp this removes the attribute from 115 recursive words and keeps
+it on 466 other small words. The emitted input IR remains 2.35 MB.
+
+#### Validation
+
+| Build / check | Before | After |
+|---|---:|---:|
+| Current seq-lisp IR, `clang -O3 -g -c` | 745.8 s | **2.23 s** |
+| Current seq-lisp, full `seqc build -O3` | — | **4.56 s** |
+| Peak RSS | 2.05 GiB | **149 MB** |
+| Current seq-lisp, `-O0` | 8.29 s | **1.16 s** |
+| Archived pre-change seq-lisp, `-O3` | — | **2.49 s** |
+| Eight seq-lisp Seq tests, sequential build + run | ~25 min | **15.25 s** |
+| seq-lisp Lisp suite | 616/0 | 616/0, identical output |
+| seq-lisp suite runtime, six-run median | 2.529 s | 2.329 s |
+| 1M-call mutual-recursion test, eight-run median | 99.55 ms | 60.68 ms |
+
+`examples/language/recursion.seq` emits byte-identical IR before and after
+the fix, covering direct recursion and its non-recursive helpers.
+
+The repository's `benchmarks/run.sh` is not currently a valid Seq gate: all
+six checked-in Seq benchmark sources still use the removed pre-6.0 `else`
+syntax, so the runner reports `SKIP` for Seq. That unrelated migration was
+left out of #640; the before/after IR and targeted runtime checks above are
+the performance evidence for this change.
 
 ### 3. Progress output
 
@@ -150,40 +193,43 @@ is silent unless a caller passes a reporter
 (`seqc::compile_file_with_progress`); `seqc test`, script mode and the
 REPL still compile silently. The clang line is a shell command that can
 be re-run by hand for §2's measurements — compile-only runs
-(`-c -mllvm -time-passes`) need only `--keep-ir`; the runtime archive
-directory is removed when the build ends.
+(`-c -ftime-report`, optionally with `-ftime-trace`) need only `--keep-ir`;
+the runtime archive directory is removed when the build ends.
 
 ### 4. Parallel `seqc test`
 
 Test binaries are independent; compile them concurrently (bounded by core
-count). seq-lisp's eight tests go from ~25 min sequential to a few minutes
-on 16 cores even before item 2 lands.
+count and a memory budget). After item 2, seq-lisp's eight test binaries
+compile and run sequentially in 15.25 s, so this is no longer the critical
+blocker; parallelism can still reduce wall time for larger suites.
 
 ## What This Does NOT Fix
 
 - **IR size itself.** 2.3 MB for 5.8k lines is a lot of stack-shuffle
   code; reducing it is a separate codegen topic.
-- **Runtime speed.** That is Loop Lowering's concern.
+- **General runtime speed.** Register-based specialization remains the
+  mechanism for hot recursive loops (ARCHITECTURE §9); #640 only removes
+  pathological forced inlining.
 - **Clang availability.** Build still requires a system clang.
 
 ## Open Questions
 
-- Is the dominant pass the inliner? (`-time-passes` answers this in one
-  run.)
-- Is there an instruction threshold below which `noinline` is free at
-  runtime? Seq already knows word sizes at emission time.
 - Should the dev default be `-O0` when `--instrument` or `--pure-inline`
   is used (those are dev-only modes today)?
 
 ## Checkpoints
 
-1. `-time-passes` output recorded here for the seq-lisp IR, naming the
-   dominant pass.
+1. Pass timing recorded here for the seq-lisp IR, naming the dominant
+   phase. **Done (#640):** machine-code generation, especially register
+   allocation, after forced inlining across mutual recursion.
 2. `seqc build -O0` on seq-lisp completes end-to-end in under 10 s.
    **Done (#637):** 6.2–6.6 s with debug info, 4.0–4.9 s with
-   `--no-debug` (§1).
+   `--no-debug`. **After #640:** 1.16 s with debug info.
 3. seq-lisp main build at the default level takes under 60 s *with or
-   without* the wrapper-word change.
+   without* the wrapper-word change. **Done (#640):** 4.56 s current,
+   2.49 s for the archived pre-change tree.
 4. `seqc test` on seq-lisp's eight tests finishes in under 2 min wall on
-   16 cores.
-5. `benchmarks/` unchanged at the default level.
+   16 cores. **The sequential manual equivalent is 15.25 s after #640;
+   parallel `seqc test` remains open as #639.**
+5. No runtime regression at the default level. **Targeted checks passed;
+   the standard runner awaits migration of its Seq sources to 6.0 syntax.**

@@ -997,6 +997,53 @@ fn test_recursive_word_not_inlined() {
 }
 
 #[test]
+fn test_mutually_recursive_words_not_inlined() {
+    // Issue #640: always-inline must not duplicate a mutual recursion cycle.
+    let mut codegen = CodeGen::new();
+    let call = |name: &str| Statement::WordCall {
+        name: name.to_string(),
+        span: None,
+    };
+    let word = |name: &str, callee: &str| WordDef {
+        name: name.to_string(),
+        effect: None,
+        body: vec![call(callee)],
+        source: None,
+        allowed_lints: vec![],
+    };
+    let program = Program {
+        includes: vec![],
+        unions: vec![],
+        words: vec![
+            word("ping", "pong"),
+            word("pong", "ping"),
+            WordDef {
+                name: "main".to_string(),
+                effect: None,
+                body: vec![call("ping")],
+                source: None,
+                allowed_lints: vec![],
+            },
+        ],
+    };
+
+    let ir = codegen
+        .codegen_program(&program, HashMap::new(), HashMap::new())
+        .unwrap();
+
+    for name in ["ping", "pong"] {
+        assert!(
+            ir.contains(&format!("define tailcc ptr @seq_{name}(ptr %stack) {{")),
+            "Mutually recursive word {name} should NOT have alwaysinline, got:\n{}",
+            ir.lines()
+                .filter(|l| l.contains("define"))
+                .collect::<Vec<_>>()
+                .join("\n")
+        );
+    }
+}
+
+#[test]
 fn test_recursive_word_in_match_not_inlined() {
     // Test Issue #187: Recursive calls inside match arms should prevent inlining
     use crate::ast::{MatchArm, Pattern, UnionDef, UnionVariant};
