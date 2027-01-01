@@ -100,7 +100,7 @@ Seq's philosophy: type safety through inference, not annotation.
 **Research directions**:
 
 1. **Inferred variant types** - Compiler tracks that `Make-Ok` produces a specific union type
-2. **Flow typing through combinators** - If `result-bind` receives `IntResult`, infer the quotation expects `Int`
+2. **Flow typing through combinators** - If `result-bind` receives `IntResult`, infer the quotation expects `Int`. Motivating case and evidence: *Language Gap Review*, "Union values can't be narrowed after a predicate check"
 3. **Structural typing for conventions** - Recognize Result-like patterns at compile time
 4. **Constructor argument refinement** - `42 Make-Ok` infers `IntResult` from the `Int` argument
 
@@ -113,3 +113,4 @@ Seq's philosophy: type safety through inference, not annotation.
 ## Design Documents
 
 - [Loop Lowering](design/LOOP_LOWERING.md)
+- [Compile Time Predictability](design/COMPILE_TIME.md)

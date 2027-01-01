@@ -38,7 +38,39 @@ to names within a block would eliminate the worst stack gymnastics. The aux
 stack helps but is word-scoped and unnamed — it's a workaround, not a
 solution.
 
+**No functional record update.** Rebuilding a union value with one field
+changed means re-supplying every field by position: `( state-input
+state-pos 1 i.add state-line state-col make-pos state-accum state-tokens
+make-state nip )`. seq-lisp's tokenizer has seven words (~150 lines of
+`2 pick`/`3 pick`/`rot`) that exist only to change one field of a 4-field
+state. A copy-and-update form (`TState{ accum: [ … ] }`) or a `with-field (
+Struct Quotation -- Struct )` combinator is the point-free-compatible
+answer to stack juggling for data — no names, no early return, pure.
+
 ### Tier 2: Frustrating — users will hit these in the first week
+
+**Stack overflow corrupts the heap instead of failing.** Non-tail
+depth past the coroutine stack's capacity surfaces as `double free or
+corruption`, a Rust panic in `variant_ops/access.rs`, or `SIGSEGV outside
+the coroutine stack` — never as a catchable error. seq-lisp (recursion is
+its only iteration) hits this at ~2000 non-tail frames and at ~2500 levels
+of source nesting. A guard page plus a clean, ideally trappable, stack
+overflow would turn a core dump into a diagnostic.
+
+**Union values can't be narrowed after a predicate check.** `dup is-Ok? [
+Ok-value … ] when` type-checks, but so does a bare `Ok-value` on a value
+that may be `Err` — the accessor compiles and panics at runtime. There is
+no way to say "inside this quotation the value *is* variant X", so the type
+system cannot enforce that every variant is handled. Related: `match` arms
+must destructure and rebuild even to pass a variant through (`EvalErr {
+>message >span >stack } -> Make-EvalErr`); a brace-less arm that re-pushes
+the value would make exhaustive `match` practical for the common "2 of 3
+cases propagate" shape. Evidence from seq-lisp: 215 `is-err?` checks
+against 2 `is-define?` checks, zero `match` in 5,800 lines, and two entire
+bug classes (a third variant leaking into value positions; accessors
+applied to the wrong variant) that narrowing would have rejected at
+compile time. This is the "Flow typing through combinators" direction in
+the ROADMAP with its motivating case in hand.
 
 **No Result/Option in the type system.** `(value Bool)` is pervasive but
 the compiler can't enforce that you check the Bool. A `Result T E` or even
@@ -58,6 +90,13 @@ and `string.format` or interpolation would cover 90% of cases. Even just
 
 **No integer negation word.** `0 swap i.-` is a constant papercut. `i.neg`
 or `negate` is trivial to add.
+
+**Union variants are limited to 4 fields.** Modeling anything with more
+forces nested helper unions purely to fit: seq-lisp's tokenizer wraps
+`TokPos` and `TokAccum` inside `TokState` only because of the limit, which
+makes `state-line` a two-hop accessor and every state update a four-field
+rebuild. If the limit is a runtime layout constraint, document why; if
+not, raise it to 8.
 
 ### Tier 3: Limiting — users hit these when building real programs
 
@@ -111,6 +150,9 @@ Error variant would help debugging.
    `result.bind` combinators
 5. **Named locals** — even a minimal form drastically improves readability
 6. **Arithmetic sugar** — resolve `+` `-` `*` `/` from inferred types
+7. **Variant narrowing** — flow-type `is-X?` quotations; reject bare
+   `X-field` outside a narrowing (ROADMAP: flow typing through combinators)
+8. **Stack-overflow safety** — guard page + clean failure, ideally trappable
 
 ## Checkpoints
 
@@ -118,3 +160,5 @@ Error variant would help debugging.
 - Can write a CLI tool that reads JSON, transforms, writes JSON → iteration + error handling
 - Can write a multi-file project without name collisions → modules
 - Can write an HTTP service with structured error responses → Result type + string formatting
+- Can pattern-match every variant of a union and have the compiler reject a missed one → narrowing + `match`
+- Can overflow the stack and get an error, not a core dump → stack-overflow safety

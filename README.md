@@ -4,7 +4,10 @@
 
 # Seq - Concatenative Language
 
-A concatenative, stack-based programming language that compiles to native executables. Seq combines the elegance of stack-based programming with a sophisticated type system, guaranteed tail call optimization, and CSP-style concurrency.
+A concatenative, stack-based programming language that compiles to native
+executables. Seq combines the elegance of stack-based programming with a
+sophisticated type system, guaranteed tail call optimization, and CSP-style
+concurrency.
 
 **Home Code Repository** is at [git.navicore.tech](https://git.navicore.tech/navicore/patch-seq)
 
@@ -15,7 +18,10 @@ A concatenative, stack-based programming language that compiles to native execut
 **API docs (rustdoc)** per crate on docs.rs:
 [seq-core](https://docs.rs/seq-core) · [seq-runtime](https://docs.rs/seq-runtime) · [seq-compiler](https://docs.rs/seq-compiler) · [seq-lsp](https://docs.rs/seq-lsp) · [seq-repl](https://docs.rs/seq-repl) · [vim-line](https://docs.rs/vim-line)
 
-> **Naming guide:** The GitHub repository is `patch-seq`. On [crates.io](https://crates.io), the packages are published as `seq-compiler`, `seq-repl`, and `seq-lsp`. Once installed, the binaries are `seqc`, `seqr`, and `seq-lsp`.
+> **Naming guide:** The GitHub repository is `patch-seq`. On
+    [crates.io](https://crates.io), the packages are published as
+    `seq-compiler`, `seq-repl`, and `seq-lsp`. Once installed, the binaries are
+    `seqc`, `seqr`, and `seq-lsp`.
 
 ```seq
 : factorial ( Int -- Int )
@@ -33,15 +39,24 @@ A concatenative, stack-based programming language that compiles to native execut
 
 ## Project Status
 
-Stable as of 4.0. The language and standard library are stable and used by the creators for their own projects. That said, Seq is a niche experimental language - adopt it with eyes open. Future versions follow strict semantic versioning: major version increments indicate breaking changes to the language or standard library. Minor and patch versions add features and fixes without breaking existing code.
+Stable as of 4.0. The language and standard library are stable and used by the
+creators for their own projects. That said, Seq is a niche experimental language
+- adopt it with eyes open. Future versions follow strict semantic versioning:
+major version increments indicate breaking changes to the language or standard
+library. Minor and patch versions add features and fixes without breaking
+existing code.
 
 ---
 
 ## Why Seq?
 
-*Stack-based simplicity.* No variable declarations, no argument lists - values flow through the stack. Code reads left-to-right as a pipeline of transformations.
+*Stack-based simplicity.* No variable declarations, no argument lists - values
+ flow through the stack. Code reads left-to-right as a pipeline of
+ transformations.
 
-*Strongly typed with effect tracking.* Stack effects aren't just comments - they're enforced by the compiler. The type system tracks not only what goes on and off the stack, but also side effects like yielding from generators:
+*Strongly typed with effect tracking.* Stack effects aren't just comments -
+ they're enforced by the compiler. The type system tracks not only what goes on
+ and off the stack, but also side effects like yielding from generators:
 
 ```seq
 : counter ( Ctx Int -- | Yield Int )   # Yields integers, takes a context
@@ -50,11 +65,16 @@ Stable as of 4.0. The language and standard library are stable and used by the c
 ;
 ```
 
-*Guaranteed tail call optimization.* Recursive functions run in constant stack space via LLVM's `musttail`. Write elegant recursive algorithms without stack overflow concerns.
+*Guaranteed tail call optimization.* Recursive functions run in constant stack
+ space via LLVM's `musttail`. Write elegant recursive algorithms without stack
+ overflow concerns.
 
-*CSP-style concurrency.* Lightweight strands (green threads) communicate through channels. No shared memory, no locks - just message passing.
+*CSP-style concurrency.* Lightweight strands (green threads) communicate through
+ channels. No shared memory, no locks - just message passing.
 
-*No implicit numeric conversions.* Operations like `i.+` and `f.+` make types explicit. No silent coercion, no precision loss, no "wat" moments - when you need to mix types, you convert explicitly with `int->float` or `float->int`.
+*No implicit numeric conversions.* Operations like `i.+` and `f.+` make types
+ explicit. No silent coercion, no precision loss, no "wat" moments - when you
+ need to mix types, you convert explicitly with `int->float` or `float->int`.
 
 ---
 
@@ -87,14 +107,18 @@ This installs the following binaries:
 cargo build --release
 ```
 
-*Virtual Environments* — Create isolated environments to manage multiple Seq versions or pin a specific version for a project:
+*Virtual Environments* — Create isolated environments to manage multiple Seq
+ versions or pin a specific version for a project:
 
 ```bash
 seqc venv myenv
 source myenv/bin/activate
 ```
 
-This copies the `seqc`, `seqr`, and `seq-lsp` binaries into `myenv/bin/`, completely isolated from your system installation. Unlike Python's venv (which uses symlinks), Seq copies binaries so your project won't break if the system Seq is updated.
+This copies the `seqc`, `seqr`, and `seq-lsp` binaries into `myenv/bin/`, completely
+isolated from your system installation. Unlike Python's venv (which uses
+symlinks), Seq copies binaries so your project won't break if the system Seq is
+updated.
 
 Activate/deactivate:
 ```bash
@@ -130,7 +154,9 @@ chmod +x myscript.seq
 ./myscript.seq arg1 arg2    # Shebang invokes seqc automatically
 ```
 
-Script mode compiles with `-O0` for fast startup and caches binaries in `~/.cache/seq/` (or `$XDG_CACHE_HOME/seq/`). Cache keys include the source and all includes, so scripts recompile automatically when dependencies change.
+Script mode compiles with `-O0` for fast startup and caches binaries in
+`~/.cache/seq/` (or `$XDG_CACHE_HOME/seq/`). Cache keys include the source and all
+includes, so scripts recompile automatically when dependencies change.
 
 Check version:
 ```bash
@@ -146,9 +172,12 @@ cargo test --all
 
 ## Learn Seq
 
-New to concatenative programming? Start with the [Glossary](docs/GLOSSARY.md) - it explains concepts like stack effects, quotations, row polymorphism, and CSP in plain terms.
+New to concatenative programming? Start with the [Glossary](docs/GLOSSARY.md) - it explains concepts
+like stack effects, quotations, row polymorphism, and CSP in plain terms.
 
-Learn by doing: Work through [seqlings](https://git.navicore.tech/navicore/seqlings) - hands-on exercises that teach the language step by step, covering stack operations, arithmetic, control flow, quotations, and more. Each exercise includes hints and automatic verification.
+Learn by doing: Work through [seqlings](https://git.navicore.tech/navicore/seqlings) - hands-on exercises that teach the
+language step by step, covering stack operations, arithmetic, control flow,
+quotations, and more. Each exercise includes hints and automatic verification.
 
 ---
 
@@ -174,9 +203,11 @@ seqr> square
 stack: 3 25
 ```
 
-Commands: `:clear` (reset), `:edit` (open in $EDITOR), `:pop` (undo), `:quit` (exit), `:show` (show file), `:stack` (show stack)
+Commands: `:clear` (reset), `:edit` (open in $EDITOR), `:pop` (undo), `:quit` (exit),
+`:show` (show file), `:stack` (show stack)
 
-Editing: Vi-mode (Esc for normal, i for insert), Shift+Enter (newline), Tab (completions), F1/F2/F3 (toggle IR views)
+Editing: Vi-mode (Esc for normal, i for insert), Shift+Enter (newline), Tab
+(completions), F1/F2/F3 (toggle IR views)
 
 ---
 
@@ -193,7 +224,8 @@ band bor bxor bnot shl shr popcount               # Bitwise operations
 
 Numeric literals support decimal, hex (`0xFF`), and binary (`0b1010`).
 
-*Algebraic Data Types* — Define sum types with `union` and pattern match with `match`:
+*Algebraic Data Types* — Define sum types with `union` and pattern match with
+ `match`:
 
 ```seq
 union Option { None, Some { value: Int } }
@@ -206,7 +238,8 @@ union Option { None, Some { value: Int } }
 ;
 ```
 
-*Quotations & Higher-Order Programming* — Quotations are first-class anonymous functions:
+*Quotations & Higher-Order Programming* — Quotations are first-class anonymous
+ functions:
 
 ```seq
 [ dup i.* ] 5 swap call    # Square 5 → 25
@@ -242,7 +275,8 @@ initial-value strand.resume   # Yields values back and forth
 
 ## Sample Programs
 
-See the [Examples](docs/EXAMPLES.md) chapter for complete programs organized by category (basics, language features, paradigms, data formats, I/O, projects, FFI).
+See the [Examples](docs/EXAMPLES.md) chapter for complete programs organized by category (basics,
+language features, paradigms, data formats, I/O, projects, FFI).
 
 ---
 
@@ -257,7 +291,8 @@ Neovim: Use [patch-seq.nvim](https://git.navicore.tech/navicore/patch-seq.nvim) 
 { "navicore/patch-seq.nvim", ft = "seq", opts = {} }
 ```
 
-Features: Real-time diagnostics, autocompletion for builtins/local words/modules, context-aware completions, syntax highlighting.
+Features: Real-time diagnostics, autocompletion for builtins/local
+words/modules, context-aware completions, syntax highlighting.
 
 ---
 
