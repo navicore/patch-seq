@@ -50,7 +50,7 @@ enum Commands {
 
         /// clang optimization level, passed through: 0, 1, 2, 3, s, or z.
         /// -O0 is the dev loop for large programs (seconds instead of
-        /// minutes at -O3); see docs/design/COMPILE_TIME.md. [default: 3]
+        /// minutes at -O3). [default: 3]
         #[arg(short = 'O', long = "optimize", value_name = "LEVEL", value_enum)]
         opt_level: Option<OptLevel>,
 
@@ -78,8 +78,9 @@ enum Commands {
         #[arg(long)]
         instrument: bool,
 
-        /// Lower self-tail-recursive loops to native LLVM loops (experimental).
-        /// See docs/design/LOOP_LOWERING.md. When set, `loop_yield_cadence`
+        /// Lower self-tail-recursive loops to native LLVM loops (experimental:
+        /// off by default; does not beat the register-based specialization that
+        /// already handles specializable loops). When set, `loop_yield_cadence`
         /// (if present) overrides the default yield cadence.
         #[arg(long = "loop-opt")]
         loop_opt: bool,

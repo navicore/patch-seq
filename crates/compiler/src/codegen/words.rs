@@ -21,7 +21,7 @@ impl CodeGen {
         // call-site dispatcher picks the specialized (register) variant when
         // types match. Loop-lowering only affects the stack-based fallback,
         // so it never competes with specialization (see
-        // docs/design/LOOP_LOWERING.md).
+        // docs/design/done/LOOP_LOWERING.md).
         let loop_pattern = if self.loop_opt_enabled {
             self.call_graph
                 .as_ref()

@@ -745,6 +745,22 @@ Seq has no loop keywords. Iteration is recursion:
 ;
 ```
 
+### Counted Loops: `std:loops`
+
+For the common shapes, `include std:loops` gives `times`, `each-integer` and
+`integer-fold` — counted iteration written as recursion + TCO, with no compiler
+support needed:
+
+```seq
+include std:loops
+
+3 [ "hello" io.write-line ] times
+5 [ int->string io.write-line ] each-integer    # prints 0 1 2 3 4
+5 0 [ i.+ ] integer-fold                         # 10
+```
+
+Anything else is recursion, which the next section makes safe.
+
 ### Guaranteed Tail Call Optimization
 
 Seq guarantees TCO via LLVM's `musttail` calling convention. Deeply recursive code

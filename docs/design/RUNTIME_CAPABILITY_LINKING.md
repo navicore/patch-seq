@@ -1,6 +1,12 @@
 # Runtime Capability Linking — structural no-dead-code on all platforms
 
-> Status: Phase 0 **implemented** (2026-09); Phases 1–2 remain proposed.
+> Status: Phase 0 **implemented** (2026-09). Phase 1 is **partly
+> implemented**: the prefix-driven word → capability table (`CAPABILITY_PREFIXES`
+> in `compiler/src/lib.rs`) selects between two embedded archives — `base`,
+> chosen when a program references no capability word, and `full` — and each
+> build extracts its archive to a unique temp directory (the side fix below).
+> That is a two-bundle version of option A; the per-capability split (option B)
+> and Phase 2's two-sided test contract remain proposed.
 > Extends the finished work documented in `docs/BINARY_FOOTPRINT.md` and
 > the no-dead-code test (`crates/compiler/tests/no_dead_code.rs`).
 >

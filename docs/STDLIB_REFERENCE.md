@@ -51,6 +51,8 @@ This document covers:
 - [std:http](#stdhttp---http-response-helpers)
 - [std:list](#stdlist---list-utilities)
 - [std:map](#stdmap---map-utilities)
+- [std:control](#stdcontrol---conditional-combinators)
+- [std:loops](#stdloops---loop-combinators)
 - [std:imath](#stdimath---integer-math)
 - [std:fmath](#stdfmath---float-math)
 - [std:zipper](#stdzipper---functional-list-zipper)
@@ -123,6 +125,7 @@ This document covers:
 | `i.divide` / `i./` | `( Int Int -- Int Bool )` | Integer division with success flag |
 | `i.modulo` / `i.%` | `( Int Int -- Int Bool )` | Integer modulo with success flag |
 | `i.pow` | `( Int Int -- Int Bool )` | Integer power `base^exp` with success flag (false on negative exp, exp > u32::MAX, or overflow; `0^0 = 1`) |
+| `i.neg` / `negate` | `( Int -- Int )` | Integer negation (inline) |
 
 ### Division and Modulo Behavior
 
@@ -187,6 +190,8 @@ Division and modulo operations return a result and a success flag:
 | `3drop` | `( T U V -- )` | Remove top three values |
 | `pick` | `( T Int -- T T )` | Copy value at depth N to top |
 | `roll` | `( T Int -- T )` | Rotate N+1 items, bringing depth N to top |
+| `>aux` | `( T -- )` | Park the top value on the word-local aux stack (a second, unnamed stack for temporaries) |
+| `aux>` | `( -- T )` | Bring back the most recently parked aux value (LIFO) |
 
 ## Control Flow
 
@@ -465,6 +470,7 @@ for FFI / debugging:
 | `string.to-lower` | `( String -- String )` | Convert to lowercase |
 | `string.json-escape` | `( String -- String )` | Escape for JSON |
 | `symbol.=` | `( Symbol Symbol -- Bool )` | Check symbol equality |
+| `string.join` | `( List String -- String )` | Join a list of strings with a separator |
 
 ## Encoding Operations
 
@@ -623,6 +629,8 @@ All regex operations return a Bool success flag (false for invalid regex).
 | `map.values` | `( Map -- List )` | Get all values |
 | `map.size` | `( Map -- Int )` | Get number of entries |
 | `map.empty?` | `( Map -- Bool )` | Check if empty |
+| `map.each` | `( Map [ K V -- ] -- )` | Run the quotation for each key-value pair (order not specified) |
+| `map.fold` | `( Map Acc [ Acc K V -- Acc ] -- Acc )` | Fold over key-value pairs with an accumulator |
 
 ## Float Arithmetic
 
@@ -700,6 +708,7 @@ of a negative returns `NaN`; `f.ln 0.0` returns `-Infinity`.
 | Word | Stack Effect | Description |
 |------|--------------|-------------|
 | `test.init` | `( String -- )` | Initialize with test name |
+| `test.set-name` | `( String -- )` | Set the name used for subsequent assertions without resetting the counters |
 | `test.finish` | `( -- )` | Finish and print results |
 | `test.has-failures` | `( -- Bool )` | Check if any tests failed |
 | `test.assert` | `( Bool -- )` | Assert boolean is true |
@@ -714,7 +723,7 @@ of a negative returns `NaN`; `f.ln 0.0` returns `-Infinity`.
 
 | Word | Stack Effect | Description |
 |------|--------------|-------------|
-| `time.now` | `( -- Int )` | Current Unix timestamp in seconds |
+| `time.now` | `( -- Int )` | Current Unix timestamp in microseconds |
 | `time.nanos` | `( -- Int )` | High-resolution monotonic time in nanoseconds |
 | `time.sleep-ms` | `( Int -- )` | Sleep for N milliseconds |
 
@@ -790,6 +799,16 @@ include std:json
 | `json-unwrap-number` | `( JsonValue -- Float )` | Extract number |
 | `json-unwrap-string` | `( JsonValue -- String )` | Extract string |
 
+#### String helpers
+
+General-purpose string operations that live in `json.seq` and are exported with it.
+
+| Word | Stack Effect | Description |
+|------|--------------|-------------|
+| `string-from` | `( String Int -- String )` | Substring from a position to the end |
+| `string-take` | `( String Int -- String )` | First N characters |
+| `substr-by-range` | `( String Int Int -- String )` | Substring `str[start:end]` |
+
 #### Parsing & Serialization
 
 | Word | Stack Effect | Description |
@@ -856,6 +875,7 @@ request http-request-path # Extract path from request
 | `http-path-is` | `( String String -- Bool )` | Check if path matches |
 | `http-path-starts-with` | `( String String -- Bool )` | Check path prefix |
 | `http-path-suffix` | `( String String -- String )` | Extract path after prefix |
+| `string-suffix-after` | `( String String -- String )` | Suffix after a prefix; empty string if the prefix does not match |
 
 ---
 
@@ -882,6 +902,51 @@ No additional utilities beyond the built-in [Map Operations](#map-operations).
 
 ---
 
+### std:control - Conditional Combinators
+
+One-armed conditionals built on `if`:
+
+```seq
+include std:control
+
+x 0 i.> [ "positive" io.write-line ] when
+x 0 i.= [ "zero!" io.write-line ] unless
+```
+
+| Word | Stack Effect | Description |
+|------|--------------|-------------|
+| `when` | `( ..a Bool [ ..a -- ..a ] -- ..a )` | Run the quotation only when the condition is true |
+| `unless` | `( ..a Bool [ ..a -- ..a ] -- ..a )` | Run the quotation only when the condition is false |
+
+The quotation must leave the stack shape unchanged (same row in and out):
+there is no else branch to unify against.
+
+---
+
+### std:loops - Loop Combinators
+
+Counted iteration as recursion + TCO. Pure stdlib — no compiler or runtime
+support.
+
+```seq
+include std:loops
+
+3 [ "hello" io.write-line ] times
+5 [ int->string io.write-line ] each-integer    # prints 0 1 2 3 4
+5 0 [ i.+ ] integer-fold                         # 10
+```
+
+| Word | Stack Effect | Description |
+|------|--------------|-------------|
+| `times` | `( Int [ -- ] -- )` | Run the quotation N times |
+| `each-integer` | `( Int [ Int -- ] -- )` | Call the quotation with 0..N-1 |
+| `integer-fold` | `( Int Int [ Int Int -- Int ] -- Int )` | Fold over 0..N-1 with an Int accumulator; the quotation receives `( acc i -- acc' )` |
+
+Zero or negative counts are no-ops. `while` is deliberately absent: it needs
+row-polymorphic quotation effects that cannot be expressed in stdlib.
+
+---
+
 ### std:imath - Integer Math
 
 Common mathematical operations for integers.
@@ -903,6 +968,10 @@ include std:imath
 | `sign` | `( Int -- Int )` | Sign (-1, 0, or 1) |
 | `square` | `( Int -- Int )` | Square |
 | `clamp` | `( Int Int Int -- Int )` | Clamp between min and max |
+| `int->bits` | `( Int -- String )` | Binary string without leading zeros (defined for non-negative inputs) |
+| `int->bits-padded` | `( Int Int -- String )` | Binary string padded/truncated to exactly N bits |
+| `int->bits-fmt-8` | `( Int -- String )` | 8-bit binary with the two nibbles separated by a space |
+| `int->bits-fmt-16` | `( Int -- String )` | 16-bit binary with the four nibbles separated by spaces |
 
 For modulo and power, use the `i.modulo` and `i.pow` builtins directly (`( Int Int -- Int Bool )` — see the Integer Arithmetic section above).
 
@@ -989,6 +1058,28 @@ zipper.to-list              # [1, 2, 10, 4, 5]
 | `zipper.insert-right` | `( Zipper T -- Zipper )` | Insert element to right of focus |
 | `zipper.delete` | `( Zipper -- Zipper )` | Delete focused element, focus moves right (or left at end) |
 
+#### Representation helpers
+
+A zipper is a `:Zip` variant (left context, focus, right context) over a
+cons list built from variants (`:ZCons` head/tail, `:ZNil`). These words are
+what the navigation words above are built from.
+
+| Word | Stack Effect | Description |
+|------|--------------|-------------|
+| `zipper.make-zip` | `( List T List -- Zipper )` | Build a zipper from left context, focus and right context |
+| `zipper.get-left` | `( Zipper -- List )` | Left context |
+| `zipper.get-focus` | `( Zipper -- T )` | Focus element |
+| `zipper.get-right` | `( Zipper -- List )` | Right context |
+| `znil` | `( -- ConsList )` | Empty cons cell |
+| `zcons` | `( T ConsList -- ConsList )` | Cons a head onto a tail |
+| `znil?` | `( ConsList -- Bool )` | True for the empty cons cell |
+| `zhead` | `( ConsList -- T )` | Head of a cons cell |
+| `ztail` | `( ConsList -- ConsList )` | Tail of a cons cell |
+| `zreverse` | `( ConsList -- ConsList )` | Reverse a cons list |
+| `list->zcons` | `( List -- ConsList )` | Convert a list to a cons list |
+| `zcons->list` | `( ConsList -- List )` | Convert a cons list back to a list |
+| `zipper.zcons-length` | `( Int ConsList -- Int )` | Add a cons list's length to an accumulator |
+
 ---
 
 ### std:signal - Signal Handling
@@ -1010,6 +1101,19 @@ signal.trap-shutdown  # Trap SIGINT and SIGTERM
 ;
 ```
 
+#### Built-in Signal API (builtins)
+
+Signals are trapped into internal flags; user code polls them at safe points.
+
+| Word | Stack Effect | Description |
+|------|--------------|-------------|
+| `signal.trap` | `( Int -- )` | Trap a signal: set an internal flag on receipt instead of the default action |
+| `signal.received?` | `( Int -- Bool )` | True if the signal was received; clears the flag |
+| `signal.pending?` | `( Int -- Bool )` | True if the signal is pending; leaves the flag set |
+| `signal.clear` | `( Int -- )` | Clear the pending flag without checking it |
+| `signal.ignore` | `( Int -- )` | Ignore the signal entirely (useful for SIGPIPE in servers) |
+| `signal.default` | `( Int -- )` | Restore the default handler |
+
 #### Signal Constants (builtins)
 
 | Word | Description |
@@ -1020,6 +1124,9 @@ signal.trap-shutdown  # Trap SIGINT and SIGTERM
 | `signal.SIGPIPE` | Broken pipe |
 | `signal.SIGUSR1` | User-defined 1 |
 | `signal.SIGUSR2` | User-defined 2 |
+| `signal.SIGCHLD` | Child status changed |
+| `signal.SIGALRM` | Alarm clock |
+| `signal.SIGCONT` | Continue if stopped |
 
 #### Convenience Words
 
@@ -1064,4 +1171,4 @@ include std:stack-utils
 
 ---
 
-*Built-in operations: 152 total. Standard library modules provide additional functionality.*
+*Standard library modules provide additional functionality beyond the built-in operations above.*

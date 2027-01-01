@@ -8,7 +8,7 @@ Inspired by the Tokio ecosystem (tokio-console, tracing, metrics, tower), we asp
 
 ---
 
-## Current (v5.0)
+## Milestones
 
 ### Union Type Safety
 
@@ -33,7 +33,7 @@ These features are stable and documented:
 | **OS module** | `os.getenv`, `os.home-dir`, `os.path-*`, `args.count`, `args.at`, `os.exit`, `os.name`, `os.arch` |
 | **FFI** | Manifest-based C bindings, string marshalling, out parameters. Examples: libedit, SQLite |
 | **Runtime observability** | SIGQUIT diagnostics, watchdog timer, strand/channel/memory stats |
-| **Yield safety valve** | Automatic yields in tight loops to prevent strand starvation |
+| **Yield safety valve** | Opt-in yields every N tail calls (`SEQ_YIELD_INTERVAL`, off by default) so a tight TCO loop cannot starve other strands |
 | **LSP server** | Language server with completions, hover, diagnostics. Powers TUI and editor integrations |
 | **TUI REPL** | Default REPL with split-pane IR visualization, Vi editing, tab completion |
 | **Union types & match** | `union` definitions, `match` expressions, exhaustiveness checking, named bindings |
@@ -107,10 +107,3 @@ Seq's philosophy: type safety through inference, not annotation.
 **Key question**: How far can we push implicit typing before explicit annotations become necessary?
 
 **Constraint**: Must not compromise point-free style or add syntactic noise.
-
----
-
-## Design Documents
-
-- [Loop Lowering](design/LOOP_LOWERING.md)
-- [Compile Time Predictability](design/COMPILE_TIME.md)

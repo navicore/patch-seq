@@ -32,7 +32,3 @@
 
 - [Roadmap](ROADMAP.md)
 - [Batteries Included](BATTERIES_INCLUDED.md)
-
-# Design Documents
-
-- [Loop Lowering](design/LOOP_LOWERING.md)

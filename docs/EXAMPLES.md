@@ -255,8 +255,7 @@ An interactive tool that reads JSON from files, command-line, or stdin, parses i
 
 ```bash
 ### Build
-cargo build --release
-./target/release/seqc --output json_tree examples/json/json_tree.seq
+seqc build examples/data/json/json_tree.seq -o json_tree
 
 ### Read from a JSON file (preferred)
 ./json_tree config.json
@@ -369,17 +368,15 @@ Limitations:
 ##### Why Serialization Has Size Limits
 
 The serializer (`json-serialize-array`, `json-serialize-object`) uses nested if/else
-chains to handle different sizes (0, 1, 2, 3 elements). This is because Seq currently
-lacks:
+chains to handle different sizes (0, 1, 2, 3 elements). It predates Seq's guaranteed
+TCO and the `std:loops` combinators, either of which would let it recurse over
+`variant.field-count` today. What is still missing:
 
-1. **Loops** - No `for i in 0..count` construct
-2. **Tail-call optimization** - Recursion would blow the stack for large collections
-3. **Variant fold/map** - No way to iterate over variant fields from Seq
+1. **Variant fold/map** - No combinator to iterate over a variant's fields from Seq
 
 Possible solutions:
+- Rewrite the serializers with recursion + TCO (or `each-integer`) over `variant.field-at`
 - Add a `variant-fold` runtime primitive: `( variant init quot -- result )`
-- Add counted loops to the language
-- Implement TCO for recursive serialization
 
 ##### Why Parsing Has No Size Limits
 
@@ -402,11 +399,11 @@ allows building complex parsers without language changes.
 #### Primitives Used
 
 The YAML parser uses these existing primitives:
-- String operations: `string-find`, `string-substring`, `string-trim`, `string-empty`, `string-length`, `string-char-at`, `string-concat`, `string->float`
+- String operations: `string.find`, `string.substring`, `string.trim`, `string.empty?`, `string.length`, `string.char-at`, `string.concat`, `string->float`
 - Character conversion: `char->string`
-- Variant operations: `make-variant-0`, `make-variant-1`, `variant-tag`, `variant-field-at`, `variant-field-count`, `variant-append`
+- Variant operations: `variant.make-0`, `variant.make-1`, `variant.tag`, `variant.field-at`, `variant.field-count`, `variant.append`
 - Standard stack operations: `dup`, `drop`, `swap`, `over`, `rot`
-- Arithmetic and comparison: `add`, `subtract`, `<`, `>`, `=`, `<>`
+- Arithmetic and comparison: `i.add`, `i.subtract`, `i.<`, `i.>`, `i.=`, `i.<>`
 - Control flow: `if/else/then`
 
 No new primitives were required.
@@ -429,10 +426,10 @@ Tests for multi-line YAML documents:
 #### Running
 
 ```bash
-cargo run --release -- examples/yaml/yaml_test.seq -o /tmp/yaml_test
+seqc build examples/data/yaml/yaml_test.seq -o /tmp/yaml_test
 /tmp/yaml_test
 
-cargo run --release -- examples/yaml/yaml_multiline.seq -o /tmp/yaml_multi
+seqc build examples/data/yaml/yaml_multiline.seq -o /tmp/yaml_multi
 /tmp/yaml_multi
 ```
 
@@ -681,7 +678,7 @@ Bit manipulation puzzles inspired by the classic techniques in low-level program
 #### Running
 
 ```bash
-seqc examples/hackers-delight/01-rightmost-bits.seq -o /tmp/demo && /tmp/demo
+seqc build examples/projects/hackers-delight/01-rightmost-bits.seq -o /tmp/demo && /tmp/demo
 ```
 
 #### Bitwise Operations Used
@@ -711,10 +708,8 @@ Seq supports hex and binary literals for bit manipulation:
 
 ### Seq → OSC → Csound (live-coding POC)
 
-This directory is the Phase C POC from
-[`docs/design/LIVE_CODING_CSOUND_POC.md`](../../../docs/design/LIVE_CODING_CSOUND_POC.md):
-prove that Seq can drive an external audio engine (Csound) over OSC well
-enough to support live-coding music.
+This directory is a proof of concept: Seq can drive an external audio engine
+(Csound) over OSC well enough to support live-coding music.
 
 #### What's here
 

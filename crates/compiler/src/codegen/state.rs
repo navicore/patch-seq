@@ -199,7 +199,7 @@ pub struct CodeGen {
     /// Whether to emit per-word atomic call counters (--instrument)
     pub(super) instrument: bool,
     /// Enable loop lowering for self-tail-recursive words (--loop-opt).
-    /// See `docs/design/LOOP_LOWERING.md`.
+    /// See `docs/design/done/LOOP_LOWERING.md`.
     pub(super) loop_opt_enabled: bool,
     /// Iterations between cooperative yields inside a lowered loop.
     /// Must be a power of two (used as an AND mask). Default 1024.
