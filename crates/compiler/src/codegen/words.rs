@@ -30,12 +30,15 @@ impl CodeGen {
         let is_main = word.name == "main";
         self.inside_main = is_main;
 
-        // Issue #187: Mark small functions for inlining
-        let inline_attr = if Self::is_inlineable_word(word) {
-            " alwaysinline"
-        } else {
-            ""
-        };
+        // Issue #187: Mark small functions for inlining. Never force-inline
+        // across a recursive cycle: mutual recursion otherwise makes the
+        // always-inliner duplicate the cycle until the IR explodes (Issue #640).
+        let inline_attr =
+            if !self.recursive_words.contains(&word.name) && Self::is_inlineable_word(word) {
+                " alwaysinline"
+            } else {
+                ""
+            };
 
         // Open a DISubprogram so backtraces resolve to .seq:line. Anchor
         // at the word's source line if known, else line 0.
@@ -798,6 +801,8 @@ impl CodeGen {
     /// - Not recursive (doesn't call itself, even in branches)
     /// - Few statements (<= 10)
     /// - No quotations (create closures, make function large)
+    ///
+    /// The caller separately rejects every word in a mutual recursion SCC.
     pub(super) fn is_inlineable_word(word: &WordDef) -> bool {
         const MAX_INLINE_STATEMENTS: usize = 10;
 

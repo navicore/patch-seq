@@ -6,7 +6,7 @@
 use crate::ast::UnionDef;
 use crate::ffi::FfiBindings;
 use crate::types::Type;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 use super::specialization::SpecSignature;
@@ -183,6 +183,9 @@ pub struct CodeGen {
     /// Values here are in SSA variables, not yet written to memory.
     /// The memory stack pointer tracks where memory ends; virtual values are "above" it.
     pub(super) virtual_stack: Vec<VirtualValue>,
+    /// Words in direct or mutually recursive call cycles. Forced inlining
+    /// across a cycle can expand IR exponentially (Issue #640).
+    pub(super) recursive_words: HashSet<String>,
     /// Specialized word signatures for register-based codegen
     /// Maps word name -> specialized signature
     pub(super) specialized_words: HashMap<String, SpecSignature>,
@@ -278,6 +281,7 @@ impl CodeGen {
             prev_stmt_is_trivial_literal: false,
             prev_stmt_int_value: None,
             virtual_stack: Vec::new(),
+            recursive_words: HashSet::new(),
             specialized_words: HashMap::new(),
             aux_slot_counts: HashMap::new(),
             quotation_aux_slot_counts: HashMap::new(),
