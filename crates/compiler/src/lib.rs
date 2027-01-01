@@ -383,7 +383,12 @@ pub fn compile_file_with_progress(
     codegen.set_aux_slot_counts(aux_max_depths);
     codegen.set_quotation_aux_slot_counts(quotation_aux_depths);
     codegen.set_resolved_sugar(resolved_sugar);
-    codegen.set_source_file(source_path.to_path_buf());
+    // Debug info is a choice: without it the IR carries no `!llvm.dbg.*`
+    // metadata and clang emits no DWARF for the Seq code, whatever `-g`
+    // says (clang emits debug info that is already in a `.ll` regardless).
+    if config.debug_info {
+        codegen.set_source_file(source_path.to_path_buf());
+    }
     codegen.set_call_graph(call_graph);
     let ir = codegen
         .codegen_program_with_ffi(
@@ -431,19 +436,15 @@ pub fn compile_file_with_progress(
     }
 
     // Build clang command with library paths
-    let opt_flag = match config.optimization_level {
-        config::OptimizationLevel::O0 => "-O0",
-        config::OptimizationLevel::O1 => "-O1",
-        config::OptimizationLevel::O2 => "-O2",
-        config::OptimizationLevel::O3 => "-O3",
-    };
     let mut clang = Command::new("clang");
+    clang.arg(config.optimization_level.clang_flag());
+    // Preserve DWARF emitted by codegen so runtime panics resolve
+    // back to .seq:line via the standard backtrace path. Pure metadata
+    // — no runtime cost; only increases binary size.
+    if config.debug_info {
+        clang.arg("-g");
+    }
     clang
-        .arg(opt_flag)
-        // Preserve DWARF emitted by codegen so runtime panics resolve
-        // back to .seq:line via the standard backtrace path. Pure metadata
-        // — no runtime cost; only increases binary size.
-        .arg("-g")
         .arg(&ir_path)
         .arg("-o")
         .arg(output_path)

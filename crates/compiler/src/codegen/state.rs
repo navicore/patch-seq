@@ -220,8 +220,9 @@ pub struct CodeGen {
     // When enabled, emits LLVM `!DICompileUnit`, `!DIFile`, `!DISubprogram`,
     // and per-call `!DILocation` metadata so panics in the runtime resolve
     // back to .seq source lines via the standard Rust backtrace path.
-    // Zero runtime cost — pure metadata. The clang invocation must pass
-    // `-g` to preserve these into the final binary's DWARF section.
+    // Zero runtime cost — pure metadata. clang emits whatever debug info a
+    // `.ll` already contains, with or without `-g`; whether this is emitted
+    // at all is `CompilerConfig::debug_info`, applied in `compile_file_*`.
     // -------------------------------------------------------------------
     /// Source file the program was compiled from (for DIFile). When
     /// `None`, debug info is disabled.

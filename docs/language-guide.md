@@ -855,6 +855,30 @@ Cache entries are named by their SHA-256 hash. To clear the cache: `rm -rf ~/.ca
 
 Script mode trades runtime optimization (`-O0`) for faster compilation. For production use, compile with `seqc build` to get full LLVM optimizations.
 
+## Build Optimization and Debug Info
+
+`seqc build` runs `clang -O3` by default — the right level for a release
+binary, but on a large program LLVM's optimizer can take minutes (one
+~6k-line program's build went from 25 s to 639 s after a 20-line change).
+For the dev loop, pass `-O0`:
+
+```bash
+seqc build prog.seq -o prog -O0     # dev loop: seconds instead of minutes
+seqc build prog.seq -o prog         # release: -O3, the default
+seqc build prog.seq -o prog -Os     # optimize for size (also: -O1, -O2, -Oz)
+```
+
+Levels pass straight through to clang; `seqc build --help` lists them.
+`seqc build` prints the exact clang command it ran on stderr, so the
+level in effect is always visible.
+
+Debug info (`-g`, on by default) lets a runtime panic resolve to
+`.seq:line`. `--no-debug` omits it for the Seq code, which compiles a
+little faster and shrinks the binary slightly, at the cost of
+address-only panic locations. The runtime's own DWARF — most of a small
+program's binary — is unaffected; see
+[Binary Footprint](./BINARY_FOOTPRINT.md).
+
 ## File Operations
 
 | Word | Effect | Description |

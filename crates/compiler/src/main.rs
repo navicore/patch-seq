@@ -19,7 +19,7 @@ mod test;
 #[path = "main/venv.rs"]
 mod venv;
 
-use build::run_build;
+use build::{BuildOptions, OptLevel, run_build};
 use lint::run_lint;
 use test::run_test;
 use venv::run_venv;
@@ -47,6 +47,22 @@ enum Commands {
         /// Keep intermediate LLVM IR file (.ll)
         #[arg(long)]
         keep_ir: bool,
+
+        /// clang optimization level, passed through: 0, 1, 2, 3, s, or z.
+        /// -O0 is the dev loop for large programs (seconds instead of
+        /// minutes at -O3); see docs/design/COMPILE_TIME.md. [default: 3]
+        #[arg(short = 'O', long = "optimize", value_name = "LEVEL", value_enum)]
+        opt_level: Option<OptLevel>,
+
+        /// Embed DWARF debug info so panics resolve to .seq:line (default: on)
+        #[arg(short = 'g', long, overrides_with = "no_debug")]
+        debug: bool,
+
+        /// Skip debug info for the Seq code: panics in Seq frames print
+        /// addresses instead of .seq:line. (The runtime's own DWARF is
+        /// unaffected; use `strip` for that.) The last of -g/--no-debug wins.
+        #[arg(long = "no-debug", overrides_with = "debug")]
+        no_debug: bool,
 
         /// External FFI manifest file(s) to load
         #[arg(long = "ffi-manifest", value_name = "PATH")]
@@ -151,6 +167,9 @@ fn main() {
             input,
             output,
             keep_ir,
+            opt_level,
+            debug,
+            no_debug,
             ffi_manifests,
             pure_inline,
             instrument,
@@ -162,14 +181,21 @@ fn main() {
                 let stem = input.file_stem().unwrap_or_default();
                 PathBuf::from(stem)
             });
+            // -g / --no-debug: the last one on the command line wins
+            // (`overrides_with` resets the other to its default).
+            let debug_info = debug || !no_debug;
             run_build(
                 &input,
                 &output,
-                keep_ir,
-                &ffi_manifests,
-                pure_inline,
-                instrument,
-                loop_opt.then(|| loop_yield_cadence.unwrap_or(1024)),
+                BuildOptions {
+                    keep_ir,
+                    ffi_manifests,
+                    pure_inline,
+                    instrument,
+                    loop_opt_cadence: loop_opt.then(|| loop_yield_cadence.unwrap_or(1024)),
+                    opt_level,
+                    debug_info,
+                },
             );
         }
         Commands::Lint {

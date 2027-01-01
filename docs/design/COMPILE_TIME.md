@@ -71,6 +71,32 @@ Observations:
 `-O0` turns a 10-minute dev loop into 4 seconds. Also surface `-g`
 separately so debug info is a choice rather than always on.
 
+**Status: done (#637).** `seqc build -O<0|1|2|3|s|z>` (long form
+`--optimize`), `-g` / `--no-debug`; defaults unchanged (`-O3 -g`).
+Checkpoint 2, seq-lisp `src/repl.seq` with release seqc on the 16-core
+box, three runs each:
+
+| Build | End to end | Peak RSS |
+|---|---|---|
+| `-O0` | 6.2 – 6.6 s | 500 MB |
+| `-O0 --no-debug` | 4.0 – 4.9 s | 460 MB |
+
+Two facts learned while implementing:
+
+- **clang's `-g` is a no-op for seqc.** The IR already carries
+  `!llvm.dbg.*` metadata, and clang emits whatever debug info a `.ll`
+  contains regardless of `-g`, `-g0`, or nothing — the three produce
+  byte-identical objects. So `--no-debug` is a codegen choice (the IR
+  is emitted without debug metadata), not a clang flag, and `-g` stays
+  only to keep the default command line unchanged.
+- **The 3.5 s above was measured without debug info.** With it, `clang
+  -O0` on today's IR (818 functions, 2.4 MB) is ~6.4 s; without, ~4.3 s
+  — the same 2 s DWARF cost seen at `-O3`. What remains at `-O0` is the
+  backend itself, not metadata; that is §2's to explain.
+
+The open question below (a `-O0` default for `--instrument` /
+`--pure-inline`) is still open.
+
 ### 2. Identify and bound the blowup
 
 Hypothesis: the LLVM inliner expanding across the recursive word cluster
@@ -152,6 +178,8 @@ on 16 cores even before item 2 lands.
 1. `-time-passes` output recorded here for the seq-lisp IR, naming the
    dominant pass.
 2. `seqc build -O0` on seq-lisp completes end-to-end in under 10 s.
+   **Done (#637):** 6.2–6.6 s with debug info, 4.0–4.9 s with
+   `--no-debug` (§1).
 3. seq-lisp main build at the default level takes under 60 s *with or
    without* the wrapper-word change.
 4. `seqc test` on seq-lisp's eight tests finishes in under 2 min wall on

@@ -61,3 +61,22 @@ fn test_symbol_validation_rejects_at() {
 fn test_symbol_validation_rejects_empty() {
     let _ = ExternalBuiltin::new("test", "");
 }
+
+#[test]
+fn test_optimization_level_clang_flags() {
+    use OptimizationLevel::{O0, O1, O2, O3, Os, Oz};
+    assert_eq!(O0.clang_flag(), "-O0");
+    assert_eq!(O1.clang_flag(), "-O1");
+    assert_eq!(O2.clang_flag(), "-O2");
+    assert_eq!(O3.clang_flag(), "-O3");
+    assert_eq!(Os.clang_flag(), "-Os");
+    assert_eq!(Oz.clang_flag(), "-Oz");
+    // The default `seqc build` must stay -O3 -g (issue #637 acceptance).
+    assert_eq!(OptimizationLevel::default(), O3);
+}
+
+#[test]
+fn test_debug_info_defaults_on() {
+    assert!(CompilerConfig::default().debug_info);
+    assert!(!CompilerConfig::new().with_debug_info(false).debug_info);
+}
