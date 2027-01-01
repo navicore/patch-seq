@@ -455,6 +455,11 @@ because it just `exec`s the compiled binary.
 3. **Codegen** - Emit LLVM IR (`codegen.rs`)
 4. **Link** - LLVM compiles IR, links with `libseq_runtime.a`
 
+`seqc build` reports each phase to stderr as it happens (`seqc: …` lines:
+elapsed time per phase, the IR's size and function count, and the exact
+clang command), so a slow `clang -O3` reads as a number rather than a hang.
+stdout carries only `Compiled X -> Y`. See `docs/design/COMPILE_TIME.md` §3.
+
 ```bash
 # Compile a .seq file
 ./target/release/seqc build myprogram.seq -o myprogram

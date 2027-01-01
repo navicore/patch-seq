@@ -95,9 +95,32 @@ compile time by 25×.
 
 ### 3. Progress output
 
-`seqc build` should print, to stderr: IR size after emission, the exact
+`seqc build` prints, to stderr: IR size after emission, the exact
 clang command, and elapsed time per phase. Cheap, and it converts a
 "hang" into a number.
+
+**Status: done (#638).** Every phase announces itself before it starts,
+so the last line on stderr always names the phase that is running.
+Link is not a separate phase — one clang invocation compiles and links —
+so it is reported as part of clang:
+
+```
+seqc: frontend: parse + typecheck
+seqc: frontend: done in 26 ms
+seqc: ir: generating LLVM IR
+seqc: ir: done in 3 ms, 270 functions, 322 kB (321869 bytes)
+seqc: clang (compile + link): clang -O3 -g /tmp/t.ll -o t -L /tmp/seq_runtime_base_512927 -lseq_runtime -lm -Wl,--gc-sections
+seqc: clang (compile + link): done in 573 ms
+seqc: total: 647 ms
+```
+
+stdout is unchanged (`Compiled X -> Y`), so piped and LSP use is
+unaffected. The library is silent unless a caller passes a reporter
+(`seqc::compile_file_with_progress`); `seqc test`, script mode and the
+REPL still compile silently. The clang line is a shell command that can
+be re-run by hand for §2's measurements — compile-only runs
+(`-c -mllvm -time-passes`) need only `--keep-ir`; the runtime archive
+directory is removed when the build ends.
 
 ### 4. Parallel `seqc test`
 

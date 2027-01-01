@@ -61,3 +61,36 @@ fn test_runtime_archive_selection_by_capability_words() {
     let program = Parser::new(dead).parse().unwrap();
     assert!(program_needs_full_runtime(&program));
 }
+
+#[test]
+fn test_progress_events_stop_at_first_error() {
+    // Silent by default: the library only reports to a caller-supplied sink,
+    // and an error ends the stream after the phase that failed.
+    let mut events = Vec::new();
+    let err = compile_file_with_progress(
+        Path::new("/nonexistent/-.seq"),
+        Path::new("/tmp/-.out"),
+        false,
+        &CompilerConfig::default(),
+        |event| events.push(event),
+    )
+    .unwrap_err();
+    assert!(err.contains("Failed to read source file"), "{err}");
+    assert_eq!(events, vec![progress::BuildEvent::FrontendStarted]);
+
+    // A type error fails in the frontend too, so no finished event for it.
+    let dir = tempfile::tempdir().expect("tempdir");
+    let src = dir.path().join("bad.seq");
+    fs::write(&src, ": main ( -- )\n  1 drop drop ;\n").expect("write source");
+    let mut events = Vec::new();
+    let err = compile_file_with_progress(
+        &src,
+        &dir.path().join("bad"),
+        false,
+        &CompilerConfig::default(),
+        |event| events.push(event),
+    )
+    .unwrap_err();
+    assert!(!err.is_empty());
+    assert_eq!(events, vec![progress::BuildEvent::FrontendStarted]);
+}
