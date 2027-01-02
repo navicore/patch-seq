@@ -80,6 +80,11 @@ pub unsafe extern "C" fn patch_seq_scheduler_init() {
             .set_stack_size(stack_size)
             .set_pool_capacity(pool_capacity);
 
+        // Alternate signal stack for the main thread (uniformity with the
+        // worker threads; see `overflow.rs`). The overflow handler itself is
+        // installed later, from the first strand.
+        super::overflow::prepare_thread();
+
         // Record scheduler start time (for at-exit reporting)
         SCHEDULER_START_TIME.get_or_init(Instant::now);
 

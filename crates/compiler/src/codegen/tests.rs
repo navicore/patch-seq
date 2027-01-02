@@ -920,7 +920,7 @@ fn test_small_word_marked_alwaysinline() {
 
     // main should NOT have alwaysinline (uses C calling convention)
     assert!(
-        ir.contains("define ptr @seq_main(ptr %stack) {"),
+        ir.contains("define ptr @seq_main(ptr %stack) \"probe-stack\"=\"inline-asm\" {"),
         "main should not have alwaysinline, got:\n{}",
         ir.lines()
             .filter(|l| l.contains("define"))
@@ -987,7 +987,9 @@ fn test_recursive_word_not_inlined() {
 
     // Recursive word should NOT have alwaysinline
     assert!(
-        ir.contains("define tailcc ptr @seq_countdown(ptr %stack) {"),
+        ir.contains(
+            "define tailcc ptr @seq_countdown(ptr %stack) \"probe-stack\"=\"inline-asm\" {"
+        ),
         "Recursive word should NOT have alwaysinline, got:\n{}",
         ir.lines()
             .filter(|l| l.contains("define"))
@@ -1033,7 +1035,9 @@ fn test_mutually_recursive_words_not_inlined() {
 
     for name in ["ping", "pong"] {
         assert!(
-            ir.contains(&format!("define tailcc ptr @seq_{name}(ptr %stack) {{")),
+            ir.contains(&format!(
+                "define tailcc ptr @seq_{name}(ptr %stack) \"probe-stack\"=\"inline-asm\" {{"
+            )),
             "Mutually recursive word {name} should NOT have alwaysinline, got:\n{}",
             ir.lines()
                 .filter(|l| l.contains("define"))
@@ -1112,7 +1116,7 @@ fn test_recursive_word_in_match_not_inlined() {
 
     // Recursive word (via match arm) should NOT have alwaysinline
     assert!(
-        ir.contains("define tailcc ptr @seq_process(ptr %stack) {"),
+        ir.contains("define tailcc ptr @seq_process(ptr %stack) \"probe-stack\"=\"inline-asm\" {"),
         "Recursive word in match should NOT have alwaysinline, got:\n{}",
         ir.lines()
             .filter(|l| l.contains("define"))

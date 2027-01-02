@@ -89,6 +89,12 @@ pub unsafe extern "C" fn patch_seq_weave(stack: Stack) -> Stack {
 
             unsafe {
                 coroutine::spawn(move || {
+                    // Register this stack for stack-overflow diagnostics
+                    // (issue #642); the guard releases the slot on exit.
+                    let _stack_slot = crate::scheduler::overflow::enter_strand(
+                        crate::scheduler::next_strand_id(),
+                    );
+
                     let child_stack = stack_addr as *mut StackValue;
                     let child_base = base_addr as *mut StackValue;
 
@@ -175,6 +181,12 @@ pub unsafe extern "C" fn patch_seq_weave(stack: Stack) -> Stack {
 
             unsafe {
                 coroutine::spawn(move || {
+                    // Register this stack for stack-overflow diagnostics
+                    // (issue #642); the guard releases the slot on exit.
+                    let _stack_slot = crate::scheduler::overflow::enter_strand(
+                        crate::scheduler::next_strand_id(),
+                    );
+
                     let child_base = base_addr as *mut StackValue;
                     crate::stack::patch_seq_set_stack_base(child_base);
 

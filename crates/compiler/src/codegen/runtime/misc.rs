@@ -129,6 +129,11 @@ pub(super) static DECLS: &[RuntimeDecl] = &[
         decl: "declare void @patch_seq_report_init(ptr, ptr, i64)",
         category: None,
     },
+    // Stack overflow diagnostics (docs/design/done/STACK_OVERFLOW.md)
+    RuntimeDecl {
+        decl: "declare void @patch_seq_stack_overflow_init(ptr, i64)",
+        category: Some("; Stack overflow diagnostics"),
+    },
 ];
 
 pub(super) static SYMBOLS: &[(&str, &str)] = &[

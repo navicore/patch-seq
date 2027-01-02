@@ -140,6 +140,8 @@ impl CodeGen {
                 self.word_instrument_ids.insert(word.name.clone(), id);
             }
         }
+        // The empty name is the sentinel entry of `@seq_word_table`.
+        self.intern_word_name("");
 
         // Issue #355: detect `main ( -- Int )` so seq_main writes the top-of-
         // stack int into the exit-code global before tearing down.
@@ -167,11 +169,13 @@ impl CodeGen {
         Ok(())
     }
 
-    /// Value type definition, string/symbol globals, and instrumentation
-    /// globals when `--instrument` is enabled.
+    /// Value type definition, string/symbol globals, the word table for
+    /// stack-overflow diagnostics, and instrumentation globals when
+    /// `--instrument` is enabled.
     fn emit_ir_type_and_globals(&self, ir: &mut String) -> Result<(), CodeGenError> {
         self.emit_value_type_def(ir)?;
         self.emit_string_and_symbol_globals(ir)?;
+        self.emit_word_table(ir)?;
         if self.instrument {
             self.emit_instrumentation_globals(ir)?;
         }
@@ -232,10 +236,78 @@ impl CodeGen {
         Ok(())
     }
 
+    /// Record a Seq-emitted function for `@seq_word_table`: `symbol` is the
+    /// LLVM global, `name` what a stack-overflow diagnostic should print
+    /// (the source word, or a quotation's `seq_quot_N`). Rows are emitted in
+    /// registration order; the runtime sorts them by address at startup.
+    pub(super) fn register_word_function(&mut self, symbol: &str, name: &str) {
+        self.intern_word_name(name);
+        self.word_table.push((symbol.to_string(), name.to_string()));
+    }
+
+    /// Assign `name` a NUL-terminated string global `@seq_word_name_{i}`,
+    /// `@seq_word_table` and `--instrument`'s `@seq_word_names`.
+    /// Returns the index.
+    pub(super) fn intern_word_name(&mut self, name: &str) -> usize {
+        if let Some(&i) = self.word_name_index.get(name) {
+            return i;
+        }
+        let i = self.word_name_list.len();
+        self.word_name_list.push(name.to_string());
+        self.word_name_index.insert(name.to_string(), i);
+        i
+    }
+
+    /// Emit the stack-overflow diagnostic table (issue #642,
+    /// docs/design/done/STACK_OVERFLOW.md): one string per distinct name, then
+    /// `@seq_word_table` — `{ function start, name }` per Seq-emitted function
+    /// in emission order, closed by a sentinel row for `@seq_word_table_end`,
+    /// the highest-addressed Seq function. Referenced from `@main`, which is
+    /// what keeps it through `--gc-sections`.
+    fn emit_word_table(&self, ir: &mut String) -> Result<(), CodeGenError> {
+        writeln!(ir, "; Word table for stack-overflow diagnostics")?;
+        for (i, name) in self.word_name_list.iter().enumerate() {
+            let escaped: String = name
+                .as_bytes()
+                .iter()
+                .map(|&b| format!("\\{:02X}", b))
+                .collect();
+            writeln!(
+                ir,
+                "@seq_word_name_{i} = private constant [{} x i8] c\"{}\\00\"",
+                name.len() + 1,
+                escaped
+            )?;
+        }
+
+        let mut rows: Vec<String> = self
+            .word_table
+            .iter()
+            .map(|(symbol, name)| {
+                format!(
+                    "  {{ ptr, ptr }} {{ ptr @{symbol}, ptr @seq_word_name_{} }}",
+                    self.word_name_index[name]
+                )
+            })
+            .collect();
+        rows.push(format!(
+            "  {{ ptr, ptr }} {{ ptr @seq_word_table_end, ptr @seq_word_name_{} }}",
+            self.word_name_index[""]
+        ));
+        writeln!(
+            ir,
+            "@seq_word_table = private constant [{} x {{ ptr, ptr }}] [\n{}\n]",
+            rows.len(),
+            rows.join(",\n")
+        )?;
+        writeln!(ir)?;
+        Ok(())
+    }
+
     /// Emit instrumentation globals for `--instrument` mode:
     /// - `@seq_word_counters`: array of i64 counters (one per word)
-    /// - `@seq_word_name_K`: per-word C string constants
-    /// - `@seq_word_names`: array of pointers to name strings
+    /// - `@seq_word_names`: array of pointers to the name strings shared with
+    ///   `@seq_word_table` (see `emit_word_table`)
     fn emit_instrumentation_globals(&self, ir: &mut String) -> Result<(), CodeGenError> {
         let n = self.word_instrument_ids.len();
         if n == 0 {
@@ -258,23 +330,9 @@ impl CodeGen {
             .collect();
         words.sort_by_key(|&(id, _)| id);
 
-        for &(id, name) in &words {
-            let name_bytes = name.as_bytes();
-            let len = name_bytes.len() + 1; // +1 for null terminator
-            let escaped: String = name_bytes
-                .iter()
-                .map(|&b| format!("\\{:02X}", b))
-                .collect::<String>();
-            writeln!(
-                ir,
-                "@seq_word_name_{} = private constant [{} x i8] c\"{}\\00\"",
-                id, len, escaped
-            )?;
-        }
-
         let ptrs: Vec<String> = words
             .iter()
-            .map(|&(id, _name)| format!("ptr @seq_word_name_{}", id))
+            .map(|&(_id, name)| format!("ptr @seq_word_name_{}", self.word_name_index[name]))
             .collect();
         writeln!(
             ir,

@@ -15,7 +15,7 @@ use super::context::RegisterContext;
 use super::types::{RegisterType, SpecSignature};
 use crate::ast::{Statement, WordDef};
 use crate::codegen::CodeGenError;
-use crate::codegen::mangle_name;
+use crate::codegen::{SEQ_FN_ATTRS, mangle_name};
 use std::fmt::Write as _;
 use std::ops::{Deref, DerefMut};
 
@@ -117,12 +117,17 @@ impl SpecializedEmitter<'_> {
             .map(|(i, ty)| format!("{} %arg{}", ty.llvm_type(), i))
             .collect();
 
+        // `@seq_word_table` names this function in stack-overflow diagnostics.
+        let word_name = self.word_name;
+        self.register_word_function(&spec_name, word_name);
+
         writeln!(
             &mut self.output,
-            "define {} @{}({}) {{",
+            "define {} @{}({}) {} {{",
             return_type,
             spec_name,
-            params.join(", ")
+            params.join(", "),
+            SEQ_FN_ATTRS
         )?;
         writeln!(&mut self.output, "entry:")?;
 

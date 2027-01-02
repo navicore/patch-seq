@@ -49,6 +49,38 @@ pub(super) fn install_signal_handler(sig_num: libc::c_int) -> Result<(), std::io
     Ok(())
 }
 
+/// Install a `SA_SIGINFO` handler receiving `(signum, siginfo, ucontext)` and
+/// return the disposition it replaced, so the caller can chain to it.
+///
+/// `flags` is OR-ed with `SA_SIGINFO | SA_ONSTACK`: the handler runs on the
+/// thread's alternate signal stack, which the caller must have installed
+/// (`scheduler::overflow::prepare_thread`) — the thread's own stack may be
+/// the one that faulted. Used by the stack-overflow handler, which needs
+/// `si_addr` and the saved `sp`; the flag handlers above only need `signum`.
+pub(crate) fn install_siginfo_handler(
+    sig_num: libc::c_int,
+    handler: unsafe extern "C" fn(libc::c_int, *mut libc::siginfo_t, *mut libc::c_void),
+    flags: libc::c_int,
+) -> Result<libc::sigaction, std::io::Error> {
+    let _guard = SIGNAL_MUTEX
+        .lock()
+        .expect("signal: mutex poisoned during handler installation");
+
+    unsafe {
+        let mut action: libc::sigaction = MaybeUninit::zeroed().assume_init();
+        action.sa_sigaction = handler as *const () as libc::sighandler_t;
+        action.sa_flags = libc::SA_SIGINFO | libc::SA_ONSTACK | flags;
+        libc::sigemptyset(&mut action.sa_mask);
+
+        let mut previous: libc::sigaction = MaybeUninit::zeroed().assume_init();
+        let result = libc::sigaction(sig_num, &action, &mut previous);
+        if result != 0 {
+            return Err(std::io::Error::last_os_error());
+        }
+        Ok(previous)
+    }
+}
+
 /// Restore default signal handler using sigaction (thread-safe)
 pub(super) fn restore_default_handler(sig_num: libc::c_int) -> Result<(), std::io::Error> {
     let _guard = SIGNAL_MUTEX

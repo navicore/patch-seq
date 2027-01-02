@@ -15,6 +15,14 @@ use super::specialization::SpecSignature;
 /// Used when a branch ends with a tail call (which emits ret directly).
 pub(super) const UNREACHABLE_PREDECESSOR: &str = "unreachable";
 
+/// Function attribute on every Seq-emitted `define`: touch each page of a
+/// frame larger than the OS page as it is allocated, so a deep non-tail
+/// recursion always hits the coroutine's guard page instead of stepping
+/// over it into an adjacent mapping. LLVM emits probes only for frames
+/// above that size, so sub-page functions are unchanged (issue #642,
+/// docs/design/done/STACK_OVERFLOW.md). Must precede any `!dbg` attachment.
+pub(super) const SEQ_FN_ATTRS: &str = "\"probe-stack\"=\"inline-asm\"";
+
 /// Maximum number of values to keep in virtual registers (Issue #189).
 /// Values beyond this are spilled to memory.
 ///
@@ -207,6 +215,15 @@ pub struct CodeGen {
     pub(super) main_returns_int: bool,
     /// Maps word name -> sequential ID for instrumentation counters
     pub(super) word_instrument_ids: HashMap<String, usize>,
+    /// Stack-overflow diagnostics (docs/design/done/STACK_OVERFLOW.md): every
+    /// Seq-emitted function as (LLVM symbol, source-level name), in emission
+    /// order. Emitted as `@seq_word_table` for the runtime's stack scan.
+    pub(super) word_table: Vec<(String, String)>,
+    /// Interned name-string globals shared by `@seq_word_table` and
+    /// `--instrument`'s `@seq_word_names`: word name -> index into
+    /// `word_name_list`; the global is `@seq_word_name_{index}`.
+    pub(super) word_name_index: HashMap<String, usize>,
+    pub(super) word_name_list: Vec<String>,
     // -------------------------------------------------------------------
     // Debug info (DWARF) — see codegen/debug_info.rs.
     //
@@ -289,6 +306,9 @@ impl CodeGen {
             current_aux_sp: 0,
             instrument: false,
             word_instrument_ids: HashMap::new(),
+            word_table: Vec::new(),
+            word_name_index: HashMap::new(),
+            word_name_list: Vec::new(),
             main_returns_int: false,
             dbg_source: None,
             dbg_metadata: String::new(),

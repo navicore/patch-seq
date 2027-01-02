@@ -12,6 +12,12 @@ use super::{
 // Unique strand ID generation
 static NEXT_STRAND_ID: AtomicU64 = AtomicU64::new(1);
 
+/// Fresh strand ID. Weaves take theirs from the same counter so the
+/// stack-overflow diagnostic can name them too.
+pub(crate) fn next_strand_id() -> u64 {
+    NEXT_STRAND_ID.fetch_add(1, Ordering::Relaxed)
+}
+
 /// Spawn a strand (coroutine) with initial stack
 ///
 /// # Safety
@@ -90,6 +96,10 @@ pub unsafe extern "C" fn patch_seq_strand_spawn_with_base(
 
     unsafe {
         coroutine::spawn(move || {
+            // Register this stack for stack-overflow diagnostics; the guard
+            // releases the slot on every exit path (issue #642).
+            let _stack_slot = super::overflow::enter_strand(strand_id);
+
             // Reconstruct pointers from addresses
             let stack_ptr = stack_addr as *mut StackValue;
             let base_ptr = base_addr as *mut StackValue;

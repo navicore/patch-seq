@@ -298,7 +298,9 @@ Early concurrency implementations had to choose between two models:
 May provides **M:N scheduling** - many lightweight coroutines distributed across
 all CPU cores:
 
-- **Lightweight** - Strands use a fixed 128KB stack (configurable via `SEQ_STACK_SIZE`), not 1MB
+- **Lightweight** - Strands use a fixed-size stack (1 MiB by default: `SEQ_STACK_SIZE`
+  counts machine words, and `may`/`generator` interpret it in `usize` units, so
+  131072 is 1 MiB), not an OS thread's 8 MiB
 - **Multi-core** - Work-stealing scheduler spreads load across all CPUs
 - **Fast context switch** - Cooperative yield, no kernel involvement
 - **No blocking** - When one strand waits on I/O, others run on that core
@@ -321,13 +323,48 @@ model.
 
 See `runtime/src/io.rs` for the implementation.
 
+### Stack Overflow
+
+A strand that exhausts its stack — non-tail recursion too deep, or source
+nesting too deep for a recursive parser — ends the process with a diagnostic
+on stderr and **exit code 70**, never a core dump, heap corruption, or a
+hang:
+
+```
+seq: stack overflow in strand 1 (1048576 of 1048576 bytes used, SEQ_STACK_SIZE=131072)
+seq: ~65482 non-tail frames, deepest: countdown countdown countdown countdown
+seq: make the recursion tail-recursive, or raise SEQ_STACK_SIZE
+```
+
+Three pieces make this work (`runtime/src/scheduler/overflow.rs`):
+
+- Every thread that runs user code installs an alternate signal stack.
+  `may`'s coroutine stacks end in a `PROT_NONE` guard page and `generator`
+  installs a `SIGSEGV`/`SIGBUS` handler for it with `SA_ONSTACK` — but in a
+  Seq binary nobody else provides the alternate stack (`main` is
+  LLVM-generated, so Rust's runtime init never runs), and without one the
+  handler cannot even be entered.
+- The runtime installs its own handler above `generator`'s. It never yields
+  back into the scheduler (which would strand the bookkeeping and hang
+  `scheduler_run`); it classifies the fault against the live strand stacks,
+  reports, and `_exit`s. Faults that are not stack overflows are handed to
+  the previously installed handler as before.
+- Every generated function carries `"probe-stack"="inline-asm"`, so a frame
+  larger than a page touches each page on the way down and cannot step over
+  the guard page into an adjacent mapping. Sub-page frames are unaffected.
+
+The word names come from a table the compiler emits (`@seq_word_table`, one
+row per generated function) and a scan of the overflowed stack for return
+addresses into it — approximate by design, with no runtime cost. Overflow is
+fatal and not trappable from Seq code; see `docs/design/done/STACK_OVERFLOW.md`.
+
 ### Runtime Configuration
 
 The scheduler can be tuned via environment variables:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `SEQ_STACK_SIZE` | 131072 (128KB) | Coroutine stack size in bytes |
+| `SEQ_STACK_SIZE` | 131072 | Coroutine stack size in machine words (`usize` units — `may`/`generator` take it that way, so 131072 is a 1 MiB stack) |
 | `SEQ_POOL_CAPACITY` | 10000 | Cached coroutine pool size |
 | `SEQ_YIELD_INTERVAL` | 0 (disabled) | Yield to the scheduler every N tail calls (the safety valve for tight TCO loops) |
 | `SEQ_WATCHDOG_SECS` | 0 (disabled) | Threshold for "stuck strand" detection |
