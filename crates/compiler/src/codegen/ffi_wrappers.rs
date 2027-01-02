@@ -3,7 +3,7 @@
 //! Generates LLVM IR wrapper functions that bridge between Seq's stack-based
 //! calling convention and C's register-based calling convention.
 
-use super::{CodeGen, CodeGenError, ffi_return_type, mangle_name};
+use super::{CodeGen, CodeGenError, SEQ_FN_ATTRS, ffi_return_type, mangle_name};
 use crate::ffi::{FfiType, Ownership, PassMode};
 use std::fmt::Write as _;
 
@@ -319,11 +319,13 @@ impl CodeGen {
         func: &crate::ffi::FfiFunctionInfo,
     ) -> Result<(), CodeGenError> {
         let wrapper_name = format!("seq_ffi_{}", mangle_name(&func.seq_name));
+        // `@seq_word_table` names this function in stack-overflow diagnostics.
+        self.register_word_function(&wrapper_name, &func.seq_name);
 
         writeln!(
             &mut self.ffi_wrapper_code,
-            "define ptr @{}(ptr %stack) {{",
-            wrapper_name
+            "define ptr @{}(ptr %stack) {} {{",
+            wrapper_name, SEQ_FN_ATTRS
         )?;
         writeln!(&mut self.ffi_wrapper_code, "entry:")?;
 

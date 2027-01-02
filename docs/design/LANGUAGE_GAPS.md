@@ -53,7 +53,9 @@ answer to stack juggling for data — no names, no early return, pure.
 
 ### Tier 2: Frustrating — users will hit these in the first week
 
-**Stack overflow corrupts the heap instead of failing.** Non-tail
+**Stack overflow corrupts the heap instead of failing.** *(Done as a clean
+fatal error — #642: exit 70 with a diagnostic naming the deepest words.
+Trapping it from Seq still needs a strand-failure channel.)* Non-tail
 depth past the coroutine stack's capacity surfaces as `double free or
 corruption`, a Rust panic in `variant_ops/access.rs`, or `SIGSEGV outside
 the coroutine stack` — never as a catchable error. seq-lisp (recursion is
@@ -162,6 +164,7 @@ Error variant would help debugging.
 7. **Variant narrowing** — flow-type `is-X?` quotations; reject bare
    `X-field` outside a narrowing (ROADMAP: flow typing through combinators)
 8. **Stack-overflow safety** — guard page + clean failure, ideally trappable
+   *— shipped as a clean fatal error (exit 70); not yet trappable.*
 
 ## Checkpoints
 
@@ -170,4 +173,4 @@ Error variant would help debugging.
 - Can write a multi-file project without name collisions → modules
 - Can write an HTTP service with structured error responses → Result type + string formatting
 - Can pattern-match every variant of a union and have the compiler reject a missed one → narrowing + `match`
-- Can overflow the stack and get an error, not a core dump → stack-overflow safety
+- Can overflow the stack and get an error, not a core dump → stack-overflow safety *— shipped*

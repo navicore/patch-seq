@@ -66,7 +66,8 @@ fn build_streams_progress_to_stderr_and_keeps_stdout_clean() {
     );
 
     // Stderr is one `seqc:` line per event, in phase order. hello world
-    // defines two functions (`main` and `seq_main`).
+    // defines three functions (`main`, `seq_main`, and the
+    // `seq_word_table_end` sentinel — issue #642).
     assert!(lines.iter().all(|l| l.starts_with("seqc: ")), "{lines:?}");
     assert_eq!(lines.len(), 7, "{lines:?}");
     assert_eq!(lines[0], "seqc: frontend: parse + typecheck");
@@ -77,7 +78,7 @@ fn build_streams_progress_to_stderr_and_keeps_stdout_clean() {
     assert_eq!(lines[2], "seqc: ir: generating LLVM IR");
     assert!(
         lines[3].starts_with("seqc: ir: done in ")
-            && lines[3].contains(", 2 functions, ")
+            && lines[3].contains(", 3 functions, ")
             && lines[3].ends_with(" bytes)"),
         "{lines:?}"
     );

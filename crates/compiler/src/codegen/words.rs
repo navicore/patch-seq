@@ -5,7 +5,7 @@
 
 use super::{
     BUILTIN_SYMBOLS, BranchResult, CodeGen, CodeGenError, QuotationFunctions, QuotationScope,
-    TailPosition, UNREACHABLE_PREDECESSOR, VirtualValue, mangle_name,
+    SEQ_FN_ATTRS, TailPosition, UNREACHABLE_PREDECESSOR, VirtualValue, mangle_name,
 };
 use crate::ast::{Statement, WordDef};
 use crate::types::Type;
@@ -45,17 +45,20 @@ impl CodeGen {
         let dbg_line = word.source.as_ref().map(|s| s.start_line).unwrap_or(0);
         let dbg_attr = self.dbg_open_subprogram(&word.name, dbg_line);
 
+        // `@seq_word_table` names this function in stack-overflow diagnostics.
+        self.register_word_function(&function_name, &word.name);
+
         if is_main {
             writeln!(
                 &mut self.output,
-                "define ptr @{}(ptr %stack){} {{",
-                function_name, dbg_attr
+                "define ptr @{}(ptr %stack) {}{} {{",
+                function_name, SEQ_FN_ATTRS, dbg_attr
             )?;
         } else {
             writeln!(
                 &mut self.output,
-                "define tailcc ptr @{}(ptr %stack){}{} {{",
-                function_name, inline_attr, dbg_attr
+                "define tailcc ptr @{}(ptr %stack){} {}{} {{",
+                function_name, inline_attr, SEQ_FN_ATTRS, dbg_attr
             )?;
         }
         writeln!(&mut self.output, "entry:")?;
@@ -215,12 +218,14 @@ impl CodeGen {
     ) -> Result<QuotationFunctions, CodeGenError> {
         let wrapper_name = base_name.to_string();
         let impl_name = format!("{}_impl", base_name);
+        self.register_word_function(&impl_name, base_name);
+        self.register_word_function(&wrapper_name, base_name);
 
         // Impl (tailcc, can be a musttail target)
         writeln!(
             &mut self.output,
-            "define tailcc ptr @{}(ptr %stack) {{",
-            impl_name
+            "define tailcc ptr @{}(ptr %stack) {} {{",
+            impl_name, SEQ_FN_ATTRS
         )?;
         writeln!(&mut self.output, "entry:")?;
         self.emit_aux_slots(aux_slot_count)?;
@@ -231,8 +236,8 @@ impl CodeGen {
         // Wrapper (C-convention, thin trampoline to impl)
         writeln!(
             &mut self.output,
-            "define ptr @{}(ptr %stack) {{",
-            wrapper_name
+            "define ptr @{}(ptr %stack) {} {{",
+            wrapper_name, SEQ_FN_ATTRS
         )?;
         writeln!(&mut self.output, "entry:")?;
         writeln!(
@@ -262,11 +267,12 @@ impl CodeGen {
         aux_slot_count: usize,
     ) -> Result<QuotationFunctions, CodeGenError> {
         self.inside_closure = true;
+        self.register_word_function(base_name, base_name);
 
         writeln!(
             &mut self.output,
-            "define ptr @{}(ptr %stack, ptr %env_data, i64 %env_len) {{",
-            base_name
+            "define ptr @{}(ptr %stack, ptr %env_data, i64 %env_len) {} {{",
+            base_name, SEQ_FN_ATTRS
         )?;
         writeln!(&mut self.output, "entry:")?;
         self.emit_aux_slots(aux_slot_count)?;

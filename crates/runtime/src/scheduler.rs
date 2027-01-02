@@ -70,6 +70,7 @@ pub static TOTAL_COMPLETED: AtomicU64 = AtomicU64::new(0);
 pub static PEAK_STRANDS: AtomicUsize = AtomicUsize::new(0);
 
 mod lifecycle;
+pub(crate) mod overflow;
 mod spawn;
 mod yield_ops;
 
@@ -80,6 +81,8 @@ pub use lifecycle::{
     patch_seq_scheduler_init, patch_seq_scheduler_run, patch_seq_scheduler_shutdown,
     patch_seq_wait_all_strands, scheduler_elapsed,
 };
+pub use overflow::{STACK_OVERFLOW_EXIT, WordEntry, patch_seq_stack_overflow_init};
+pub(crate) use spawn::next_strand_id;
 pub use spawn::{patch_seq_spawn_strand, patch_seq_strand_spawn, patch_seq_strand_spawn_with_base};
 pub use yield_ops::{patch_seq_maybe_yield, patch_seq_yield_strand};
 

@@ -113,7 +113,7 @@ mod constants;
 mod ops;
 
 #[cfg(unix)]
-mod handlers;
+pub(crate) mod handlers;
 
 pub use constants::*;
 pub use ops::*;

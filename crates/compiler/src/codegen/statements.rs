@@ -4,7 +4,9 @@
 //! word calls, quotation pushes, and the main function.
 
 use super::specialization::RegisterType;
-use super::{BUILTIN_SYMBOLS, CodeGen, CodeGenError, TailPosition, VirtualValue, mangle_name};
+use super::{
+    BUILTIN_SYMBOLS, CodeGen, CodeGenError, SEQ_FN_ATTRS, TailPosition, VirtualValue, mangle_name,
+};
 use crate::ast::Statement;
 use crate::types::Type;
 use std::fmt::Write as _;
@@ -450,7 +452,8 @@ impl CodeGen {
     pub(super) fn codegen_main(&mut self) -> Result<(), CodeGenError> {
         writeln!(
             &mut self.output,
-            "define i32 @main(i32 %argc, ptr %argv) {{"
+            "define i32 @main(i32 %argc, ptr %argv) {} {{",
+            SEQ_FN_ATTRS
         )?;
         writeln!(&mut self.output, "entry:")?;
 
@@ -460,6 +463,17 @@ impl CodeGen {
             self.codegen_main_scheduled()?;
         }
 
+        writeln!(&mut self.output, "}}")?;
+
+        // Sentinel for `@seq_word_table`: emitted last, so it is the
+        // highest-addressed Seq function. A return address above it belongs
+        // to the runtime, not to a word (issue #642).
+        writeln!(
+            &mut self.output,
+            "define ptr @seq_word_table_end(ptr %stack) {} {{",
+            SEQ_FN_ATTRS
+        )?;
+        writeln!(&mut self.output, "  ret ptr %stack")?;
         writeln!(&mut self.output, "}}")?;
         Ok(())
     }
@@ -514,6 +528,15 @@ impl CodeGen {
         )?;
 
         writeln!(&mut self.output, "  call void @patch_seq_scheduler_init()")?;
+
+        // Hand the word table to the runtime for stack-overflow diagnostics
+        // (issue #642), sentinel row included. Also what keeps
+        // `@seq_word_table` alive through `--gc-sections`.
+        writeln!(
+            &mut self.output,
+            "  call void @patch_seq_stack_overflow_init(ptr @seq_word_table, i64 {})",
+            self.word_table.len() + 1
+        )?;
 
         // --instrument: register per-word counters and name pointers with the report system.
         if self.instrument {

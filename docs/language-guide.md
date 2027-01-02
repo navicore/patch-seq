@@ -538,7 +538,7 @@ Seq is not Rust. Some things remain the programmer's responsibility:
 |-------------|-----|
 | Array bounds | Lists are dynamically sized; bounds checked at runtime |
 | Integer overflow | Wraps silently (like C, unlike Rust debug builds) |
-| Resource exhaustion | Stack overflow from non-tail recursion, OOM |
+| Resource exhaustion | A stack overflow is caught at runtime and reported cleanly (exit 70, naming the deepest words); OOM and the overflow itself are not detected at compile time |
 | Logic errors | The compiler verifies types, not intent |
 
 The philosophy: eliminate the bugs that are both common and mechanically detectable. Stack effects catch most "wrong number of arguments" bugs. Exhaustive matching catches "forgot the error case." No null catches "didn't check for absence." Explicit numerics catch "mixed up int and float."
@@ -1349,7 +1349,7 @@ Traditional threading has problems:
 - Shared memory requires careful locking
 
 Strands solve these:
-- Lightweight (128KB coroutine stack per strand, fixed, configurable via `SEQ_STACK_SIZE`)
+- Lightweight (1 MiB coroutine stack per strand, fixed, configurable via `SEQ_STACK_SIZE` in machine words)
 - Cooperative scheduling (fast context switch)
 - Message passing via channels (no shared state)
 
