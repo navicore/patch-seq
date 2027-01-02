@@ -2,13 +2,14 @@
 //!
 //! Discovers and executes tests in `test-*.seq` files, reporting results.
 
+use crate::CompilerConfig;
 use crate::parser::Parser;
 use crate::types::{Effect, StackType};
-use crate::{CompilerConfig, compile_file_with_config};
 use std::fs;
+use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
-use std::process::Command;
-use std::time::Instant;
+
+mod parallel;
 
 /// Result of running a single test
 #[derive(Debug)]
@@ -107,15 +108,29 @@ pub struct TestRunner {
     pub filter: Option<String>,
     /// Compiler configuration
     pub config: CompilerConfig,
+    /// Maximum number of concurrent test compilations.
+    jobs: NonZeroUsize,
 }
 
 impl TestRunner {
     pub fn new(verbose: bool, filter: Option<String>) -> Self {
+        // Four heavy compiler processes are a useful default without
+        // allowing a large suite to exhaust memory on high-core machines.
+        let jobs = std::thread::available_parallelism()
+            .map_or(1, |n| n.get())
+            .min(4);
         Self {
             verbose,
             filter,
             config: CompilerConfig::default(),
+            jobs: NonZeroUsize::new(jobs).expect("job count is clamped to at least one"),
         }
+    }
+
+    /// Override the maximum number of concurrent test compilations.
+    pub fn with_jobs(mut self, jobs: NonZeroUsize) -> Self {
+        self.jobs = jobs;
+        self
     }
 
     /// Discover test files in the given paths
@@ -235,181 +250,12 @@ impl TestRunner {
         }
     }
 
-    /// Run all tests in a file
-    pub fn run_file(&self, path: &Path) -> FileTestResults {
-        let source = match fs::read_to_string(path) {
-            Ok(s) => s,
-            Err(e) => {
-                return FileTestResults::with_compile_error(
-                    path,
-                    format!("Failed to read file: {}", e),
-                );
-            }
-        };
-
-        let (test_names, skipped, has_main) = match self.discover_test_functions(&source) {
-            Ok(result) => result,
-            Err(e) => {
-                return FileTestResults::with_compile_error(path, format!("Parse error: {}", e));
-            }
-        };
-
-        // Skip files that have their own main - they are standalone test suites
-        if has_main {
-            return FileTestResults::no_tests(path, skipped);
-        }
-
-        if test_names.is_empty() {
-            return FileTestResults::no_tests(path, skipped);
-        }
-
-        let mut results = self.run_all_tests_in_file(path, &source, &test_names);
-        results.skipped = skipped;
-        results
-    }
-
-    fn run_all_tests_in_file(
-        &self,
-        path: &Path,
-        source: &str,
-        test_names: &[String],
-    ) -> FileTestResults {
-        let start = Instant::now();
-
-        // Generate wrapper main that runs ALL tests in sequence.
-        //
-        // `test.set-name` after the user's test word guarantees the
-        // `test.finish` header matches the word name the parser discovered,
-        // even if the user called `test.init` with a different friendly
-        // name inside their test word. Without this, `collect_failure_block`
-        // (which keys on the word name) would orphan detail lines.
-        let mut test_calls = String::new();
-        for test_name in test_names {
-            test_calls.push_str(&format!(
-                "  \"{0}\" test.init {0} \"{0}\" test.set-name test.finish\n",
-                test_name
-            ));
-        }
-
-        let wrapper = format!(
-            r#"{}
-
-: main ( -- )
-{}  test.has-failures [ 1 os.exit ] [ ] if
-;
-"#,
-            source, test_calls
-        );
-
-        // Create temp file for the wrapper
-        let temp_dir = std::env::temp_dir();
-        let file_id = sanitize_name(&path.to_string_lossy());
-        let wrapper_path = temp_dir.join(format!("seq_test_{}.seq", file_id));
-        let binary_path = temp_dir.join(format!("seq_test_{}", file_id));
-
-        if let Err(e) = fs::write(&wrapper_path, &wrapper) {
-            return FileTestResults::with_compile_error(
-                path,
-                format!("Failed to write temp file: {}", e),
-            );
-        }
-
-        // Compile the wrapper (ONE compilation for all tests in file)
-        if let Err(e) = compile_file_with_config(&wrapper_path, &binary_path, false, &self.config) {
-            let _ = fs::remove_file(&wrapper_path);
-            return FileTestResults::with_compile_error(path, format!("Compilation error: {}", e));
-        }
-
-        let output = Command::new(&binary_path).output();
-
-        let _ = fs::remove_file(&wrapper_path);
-        let _ = fs::remove_file(&binary_path);
-
-        let compile_time = start.elapsed().as_millis() as u64;
-
-        match output {
-            Ok(output) => {
-                let stdout = String::from_utf8_lossy(&output.stdout);
-                let stderr = String::from_utf8_lossy(&output.stderr);
-
-                // Parse output to determine which tests passed/failed
-                // Output format: "test-name ... ok" or "test-name ... FAILED"
-                let results = self.parse_test_output(&stdout, test_names, compile_time);
-
-                // If we couldn't parse results but process failed, mark all as failed
-                if results.iter().all(|r| r.passed) && !output.status.success() {
-                    return FileTestResults {
-                        path: path.to_path_buf(),
-                        tests: test_names
-                            .iter()
-                            .map(|name| TestResult {
-                                name: name.clone(),
-                                passed: false,
-                                duration_ms: 0,
-                                error_output: Some(format!("{}{}", stderr, stdout)),
-                            })
-                            .collect(),
-                        skipped: vec![],
-                        compile_error: None,
-                    };
-                }
-
-                FileTestResults {
-                    path: path.to_path_buf(),
-                    tests: results,
-                    skipped: vec![],
-                    compile_error: None,
-                }
-            }
-            Err(e) => {
-                FileTestResults::with_compile_error(path, format!("Failed to run tests: {}", e))
-            }
-        }
-    }
-
-    fn parse_test_output(
-        &self,
-        output: &str,
-        test_names: &[String],
-        _compile_time: u64,
-    ) -> Vec<TestResult> {
-        let mut results = Vec::new();
-
-        for test_name in test_names {
-            // Look for "test-name ... ok" or "test-name ... FAILED"
-            let passed = output
-                .lines()
-                .any(|line| line.contains(test_name) && line.contains("... ok"));
-
-            // For failures, capture the FAILED header line plus any
-            // indented detail lines that immediately follow it (runtime
-            // emits `expected X, got Y`-style lines indented under the
-            // header on the same stdout stream).
-            let error_output = if !passed {
-                collect_failure_block(output, test_name)
-            } else {
-                None
-            };
-
-            results.push(TestResult {
-                name: test_name.clone(),
-                passed,
-                duration_ms: 0, // Individual timing not available in batch mode
-                error_output,
-            });
-        }
-
-        results
-    }
-
     /// Run tests and return summary
     pub fn run(&self, paths: &[PathBuf]) -> TestSummary {
         let test_files = self.discover_test_files(paths);
         let mut summary = TestSummary::default();
 
-        for path in test_files {
-            let file_results = self.run_file(&path);
-
+        for file_results in self.run_files(&test_files) {
             if file_results.compile_error.is_some() {
                 summary.compile_failures += 1;
             }

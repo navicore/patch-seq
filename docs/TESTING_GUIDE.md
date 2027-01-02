@@ -218,6 +218,23 @@ seqc test tests/             # Run all tests in tests/ directory
 seqc test test-parser.seq    # Run specific test file
 ```
 
+### Parallel Compilation
+
+Test files are compiled concurrently by default, with a limit of four
+compiler processes (or fewer on machines with fewer available CPUs):
+
+```bash
+seqc test tests/             # Compile with the default concurrency limit
+seqc test tests/ --jobs 8    # Allow up to eight concurrent compilations
+seqc test tests/ --jobs 1    # Compile sequentially
+```
+
+Only compilation is parallelized. Test binaries execute sequentially in
+discovery order because tests may share files, ports, or other resources.
+Results retain that same deterministic order, including compilation errors.
+Increase `--jobs` cautiously for unusually large programs: each compiler
+process has its own memory footprint.
+
 ### Filtering Tests
 
 Run only tests matching a pattern:

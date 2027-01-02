@@ -64,6 +64,7 @@ use std::io::Write;
 use std::path::Path;
 use std::process::Command;
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
 use progress::BuildEvent;
@@ -72,6 +73,10 @@ use progress::BuildEvent;
 /// On docs.rs, this is an empty slice since the runtime isn't available.
 #[cfg(not(docsrs))]
 static RUNTIME_LIB: &[u8] = include_bytes!(env!("SEQ_RUNTIME_LIB_PATH"));
+
+/// Distinguishes runtime archives extracted by concurrent compilations in
+/// the same process (notably parallel `seqc test`).
+static NEXT_RUNTIME_ARCHIVE_ID: AtomicU64 = AtomicU64::new(0);
 
 #[cfg(docsrs)]
 static RUNTIME_LIB: &[u8] = &[];
@@ -415,15 +420,18 @@ pub fn compile_file_with_progress(
     // Extract the capability-selected runtime archive to a temp file.
     // Unique subdirectory: -lseq_runtime searches for the literal name
     // libseq_runtime.a, so uniqueness must come from the directory, not
-    // the filename — and the old fixed path let concurrent seqc builds
-    // clobber each other's archive mid-link.
+    // the filename. The process ID separates seqc processes; the counter
+    // separates concurrent compilations within one process.
     let (runtime_bytes, variant) = if program_needs_full_runtime(&program) {
         (RUNTIME_LIB, "full")
     } else {
         (RUNTIME_LIB_BASE, "base")
     };
-    let runtime_dir =
-        std::env::temp_dir().join(format!("seq_runtime_{variant}_{}", std::process::id()));
+    let archive_id = NEXT_RUNTIME_ARCHIVE_ID.fetch_add(1, Ordering::Relaxed);
+    let runtime_dir = std::env::temp_dir().join(format!(
+        "seq_runtime_{variant}_{}_{archive_id}",
+        std::process::id()
+    ));
     let runtime_path = runtime_dir.join("libseq_runtime.a");
     fs::create_dir_all(&runtime_dir)
         .map_err(|e| format!("Failed to create runtime lib dir: {}", e))?;
