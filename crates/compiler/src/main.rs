@@ -7,6 +7,7 @@ use clap::{CommandFactory, Parser as ClapParser, Subcommand};
 use clap_complete::{Shell, generate};
 use std::ffi::OsString;
 use std::io;
+use std::num::NonZeroUsize;
 use std::path::PathBuf;
 use std::process;
 
@@ -118,6 +119,10 @@ enum Commands {
         /// Verbose output (show timing for each test)
         #[arg(short, long)]
         verbose: bool,
+
+        /// Maximum concurrent test compilations (defaults to min(CPUs, 4))
+        #[arg(short, long, value_name = "N")]
+        jobs: Option<NonZeroUsize>,
     },
 
     /// Create a virtual environment with isolated seq binaries
@@ -199,8 +204,9 @@ fn main() {
             paths,
             filter,
             verbose,
+            jobs,
         } => {
-            run_test(&paths, filter, verbose);
+            run_test(&paths, filter, verbose, jobs);
         }
         Commands::Venv { name } => {
             run_venv(&name);

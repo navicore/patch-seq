@@ -190,3 +190,45 @@ add-overflow ... FAILED
     assert!(collect_failure_block(output, "add").is_none());
     assert!(collect_failure_block(output, "add-overflow").is_some());
 }
+
+#[test]
+fn parallel_compilation_preserves_file_attribution() {
+    let dir = tempfile::tempdir().unwrap();
+    let good_a = dir.path().join("test-good-a.seq");
+    let good_b = dir.path().join("test-good-b.seq");
+    let bad = dir.path().join("test-bad.seq");
+    fs::write(&good_a, ": test-good-a ( -- ) 2 3 i.+ 5 test.assert-eq ;").unwrap();
+    fs::write(&good_b, ": test-good-b ( -- ) 4 5 i.+ 9 test.assert-eq ;").unwrap();
+    fs::write(&bad, ": test-bad ( -- ) 1 \"not an int\" i.+ ;").unwrap();
+
+    let runner = TestRunner::new(false, None).with_jobs(std::num::NonZeroUsize::new(2).unwrap());
+    let summary = runner.run(&[dir.path().to_path_buf()]);
+
+    assert_eq!(summary.total, 2);
+    assert_eq!(summary.passed, 2);
+    assert_eq!(summary.failed, 0);
+    assert_eq!(summary.compile_failures, 1);
+    assert_eq!(summary.file_results.len(), 3);
+
+    let failed = summary
+        .file_results
+        .iter()
+        .find(|result| result.compile_error.is_some())
+        .expect("one compilation failure");
+    assert_eq!(failed.path, bad);
+    assert!(
+        failed
+            .compile_error
+            .as_ref()
+            .is_some_and(|error| error.contains("Compilation error"))
+    );
+
+    for path in [good_a, good_b] {
+        let result = summary
+            .file_results
+            .iter()
+            .find(|result| result.path == path)
+            .expect("successful file result");
+        assert!(result.tests.iter().all(|test| test.passed));
+    }
+}

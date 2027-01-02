@@ -1,12 +1,21 @@
 //! `seqc test` subcommand: run the Seq test runner over a path list.
 
+use std::num::NonZeroUsize;
 use std::path::PathBuf;
 use std::process;
 
-pub(crate) fn run_test(paths: &[PathBuf], filter: Option<String>, verbose: bool) {
+pub(crate) fn run_test(
+    paths: &[PathBuf],
+    filter: Option<String>,
+    verbose: bool,
+    jobs: Option<NonZeroUsize>,
+) {
     use seqc::test_runner::TestRunner;
 
-    let runner = TestRunner::new(verbose, filter);
+    let mut runner = TestRunner::new(verbose, filter);
+    if let Some(jobs) = jobs {
+        runner = runner.with_jobs(jobs);
+    }
 
     if let Err(e) = runner.validate_paths(paths) {
         eprintln!("{}", e);

@@ -198,10 +198,28 @@ the runtime archive directory is removed when the build ends.
 
 ### 4. Parallel `seqc test`
 
-Test binaries are independent; compile them concurrently (bounded by core
-count and a memory budget). After item 2, seq-lisp's eight test binaries
-compile and run sequentially in 15.25 s, so this is no longer the critical
-blocker; parallelism can still reduce wall time for larger suites.
+**Status: implemented (#639).** Test compilation is concurrent; test
+execution remains sequential in discovery order because test binaries may
+share ports, files, or other resources. Results retain deterministic
+discovery order and per-file error attribution.
+
+`seqc test --jobs N` controls concurrency. The default is the available
+CPU count capped at four, which provides a conservative memory bound for
+heavy compilations; `--jobs 1` restores sequential compilation. Runtime
+archives and generated test artifacts use per-invocation unique paths so
+concurrent compilations cannot clobber one another.
+
+Measurements on the 16-core development machine:
+
+| Suite | `--jobs 1` | `--jobs 4` | Result |
+|---|---:|---:|---|
+| seq-lisp's eight suites | 13.17 s | **5.19 s** | 9/9, identical output |
+| patch-seq integration suite | 27.08 s | **19.78 s** | 547/547, identical output |
+
+The seq-lisp measurement used temporary copies with hyphenated filenames
+and `test-main` wrappers to satisfy the current runner's discovery rules;
+the source repository was not modified. Its phase-1 test migration will
+make those adaptations unnecessary.
 
 ## What This Does NOT Fix
 
@@ -229,7 +247,7 @@ blocker; parallelism can still reduce wall time for larger suites.
    without* the wrapper-word change. **Done (#640):** 4.56 s current,
    2.49 s for the archived pre-change tree.
 4. `seqc test` on seq-lisp's eight tests finishes in under 2 min wall on
-   16 cores. **The sequential manual equivalent is 15.25 s after #640;
-   parallel `seqc test` remains open as #639.**
+   16 cores. **Done (#639): 5.19 s with four jobs; failures retain
+   per-file attribution.**
 5. No runtime regression at the default level. **Targeted checks passed;
    the standard runner awaits migration of its Seq sources to 6.0 syntax.**
